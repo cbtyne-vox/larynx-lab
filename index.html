@@ -24,7 +24,7 @@
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
 .wrap { max-width: 1320px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
 h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
 .sub { color: var(--muted); margin: 0; font-size: 14px; }
 .main { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 14px; align-items: start; }
@@ -63,11 +63,12 @@ h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
 .tile .v { font-family: var(--font-mono); font-size: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .s { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
 
-.lower { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; }
+.lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; align-items: start; }
 @media (max-width: 760px) { .lower { grid-template-columns: minmax(0, 1fr); } }
 .scopewrap { background: var(--scope-bg); border-radius: 8px; padding: 6px; }
 canvas.c2d { display: block; width: 100%; }
 #slice { height: 230px; }
+#tension { height: 230px; }
 .bars { display: flex; flex-direction: column; gap: 7px; }
 .bar { display: grid; grid-template-columns: 44px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
 .bar b { font-weight: 600; cursor: pointer; }
@@ -94,7 +95,8 @@ button[aria-pressed="true"] { background: var(--accent); border-color: var(--acc
 .vowels button { font-family: var(--font-mono); min-width: 44px; font-size: 16px; }
 .note { font-size: 12.5px; color: var(--muted); margin: 0; }
 .check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
-#pad { height: 250px; touch-action: none; cursor: crosshair; border-radius: 8px; }
+#pad { height: 270px; touch-action: none; cursor: crosshair; border-radius: 8px; }
+.padwrap { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .pitchrow { display: grid; grid-template-columns: 40px 1fr 40px; gap: 8px; align-items: center; }
 .pitchrow button { padding: 4px 0; font-size: 18px; }
 .bignote { font-family: var(--font-mono); font-size: 22px; }
@@ -105,6 +107,102 @@ button[aria-pressed="true"] { background: var(--accent); border-color: var(--acc
 .keys kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); color: var(--ink); }
 html, button, input, select, label { touch-action: manipulation; }
 #status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+.refs ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.5; }
+.refs a { color: var(--accent); overflow-wrap: anywhere; }
+.refs .use { color: var(--muted); font-size: 12.5px; }
+body.mobile .refs { margin: 10px; }
+
+/* ---------- phone layout: model pinned at the top, tabs below, play and pitch in a bar at the bottom ---------- */
+body.mobile .wrap { padding: 0 0 calc(76px + env(safe-area-inset-bottom)); gap: 0; }
+body.mobile header { padding: 10px 12px 6px; }
+body.mobile header .sub { display: none; }
+body.mobile h1 { font-size: 18px; }
+body.mobile .main { display: block; }
+body.mobile #p-view { position: sticky; top: 0; z-index: 20; border-radius: 0; border-width: 0 0 1px; padding: 0; gap: 0; }
+body.mobile .view3d { height: clamp(240px, 46svh, 520px); border-radius: 0; }
+body.mobile .hint3d { display: none; }
+body.mobile .viewbar { left: 6px; right: 6px; top: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.mobile .viewbar button { flex: none; font-size: 13px; padding: 6px 10px; min-height: 34px; }
+body.mobile .lbl { font-size: 11px; padding: 1px 6px; }
+body.mobile .lbl.sel { font-size: 12.5px; }
+#view3d .info { position: absolute; left: 6px; right: 6px; bottom: 6px; min-height: 0; max-height: 40%; overflow-y: auto;
+  background: rgba(15, 20, 28, 0.88); color: #e6eaf0; border-radius: 8px; border-left-width: 4px; padding: 8px 34px 8px 10px; font-size: 13.5px; line-height: 1.4; }
+#view3d .info h3 { font-size: 15px; }
+#view3d .info .grp { color: #97a1b0; font-size: 11px; }
+#view3d .info .now { color: #8cc4f5; font-size: 12px; }
+#view3d .info.empty { display: none; }
+.info .close { display: none; }
+#view3d .info .close { display: block; position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; color: #c9d3e0; font-size: 20px; line-height: 1; }
+body.mobile .mtabs { position: sticky; top: clamp(240px, 46svh, 520px); z-index: 19; display: flex; overflow-x: auto; scrollbar-width: none; background: var(--panel); border-bottom: 1px solid var(--line); }
+body.mobile .mtabs button { flex: 1 0 auto; border: 0; border-radius: 0; background: transparent; font-size: 14px; padding: 10px 8px; min-height: 44px; color: var(--muted); border-bottom: 3px solid transparent; }
+body.mobile .mtabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+body.mobile .mpanes { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+body.mobile .mpanes .panel { padding: 12px; }
+body.mobile .mpanes [data-pane]:not(.on) { display: none; }
+body.mobile #pad { height: 250px; }
+body.mobile #slice { height: 200px; }
+body.mobile .readout { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+body.mobile .tile .v { font-size: 16px; }
+body.mobile .keys { display: none; }
+body.mobile .layers { padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; flex-direction: column; align-items: flex-start; gap: 12px; font-size: 15px; }
+body.mobile .layers .check input[type="checkbox"] { width: 20px; height: 20px; }
+body.mobile .layers input[type="range"] { width: 160px; }
+body.mobile .parts .row button, body.mobile .seg button, body.mobile .vowels button { min-height: 40px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  body.mobile header { display: none; }
+  body.mobile #p-view { position: fixed; left: 0; top: 0; bottom: calc(62px + env(safe-area-inset-bottom)); width: 54vw; border-width: 0 1px 0 0; }
+  body.mobile .view3d { height: 100%; flex: 1; }
+  body.mobile #mobile { margin-left: 54vw; }
+  body.mobile .mtabs { top: 0; }
+  body.mobile #pad { height: 200px; }
+}
+.mbar { display: none; }
+/* ---------- desktop: layout bar, floating control dock, panels that can be hidden ---------- */
+.layoutbar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.lgroup { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.llab { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font-size: 13px; padding: 4px 10px; border-radius: 999px; }
+.layoutbar .seg button { font-size: 13px; padding: 5px 10px; }
+body.mobile .layoutbar { display: none; }
+body:not(.mobile) .panel.off { display: none; }
+body:not(.mobile) .main.onecol { grid-template-columns: minmax(0, 1fr); }
+body:not(.mobile) .main.onecol .right { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); align-items: start; }
+.view3d { height: var(--view-h, 520px); }
+body:not(.mobile) .wrap { padding-bottom: 92px; }
+body:not(.mobile) .mbar { display: flex; align-items: center; gap: 10px; position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50;
+  width: max-content; max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
+body:not(.mobile) .mbar #mplay { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; min-width: 64px; }
+body:not(.mobile) .mbar #mplay.on { background: #c0392b; border-color: #c0392b; }
+body:not(.mobile) .mbar .mnote { font-family: var(--font-mono); font-size: 17px; min-width: 38px; text-align: center; }
+body:not(.mobile) .mbar #mpitch { width: 200px; }
+body.mobile .mbar .dk-only { display: none; }
+/* focus layouts on desktop: model on the left, held in view; the chosen panels stacked on the right */
+body.focus:not(.mobile) .main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+body.focus:not(.mobile) .left, body.focus:not(.mobile) .right, body.focus:not(.mobile) .lower { display: contents; }
+body.focus:not(.mobile) #p-view { grid-column: 1; grid-row: 1 / span 12; position: sticky; top: 10px; align-self: start; }
+body.focus:not(.mobile) .main > * > .panel:not(#p-view), body.focus:not(.mobile) .lower > .panel { grid-column: 2; }
+body.focus:not(.mobile) #p-readout { order: 1; } body.focus:not(.mobile) #p-pad { order: 2; } body.focus:not(.mobile) #p-tension { order: 3; }
+body.focus:not(.mobile) #p-slice { order: 4; } body.focus:not(.mobile) #p-pitch { order: 5; } body.focus:not(.mobile) #p-bars { order: 6; }
+body.focus:not(.mobile) #p-sound { order: 7; } body.focus:not(.mobile) #p-parts { order: 8; }
+body.focus:not(.mobile) .view3d { height: min(var(--view-h, 520px), calc(100vh - 230px)); min-height: 300px; }
+body.focus:not(.mobile) .readout { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+body.focus:not(.mobile) .tile .v { font-size: 16px; }
+body.focus:not(.mobile) #slice, body.focus:not(.mobile) #tension { height: 205px; }
+body.focus:not(.mobile) #pad { height: 235px; }
+body.focus:not(.mobile) .panel { padding: 12px; gap: 10px; }
+header .layoutbar { border: 0; background: transparent; padding: 0; }
+
+
+body.mobile .mbar { display: flex; align-items: center; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(0,0,0,0.1); }
+body.mobile .mbar button { min-height: 44px; font-size: 16px; padding: 8px 12px; }
+body.mobile .mbar #mdown, body.mobile .mbar #mup { width: 44px; padding: 0; font-size: 20px; }
+body.mobile .mbar #mplay { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; min-width: 70px; }
+body.mobile .mbar #mplay.on { background: #c0392b; border-color: #c0392b; }
+body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-mono); font-size: 17px; }
+
 </style>
 <script type="importmap">
 { "imports": {
@@ -116,13 +214,47 @@ html, button, input, select, label { touch-action: manipulation; }
 <body>
 <div class="wrap">
   <header>
-    <h1>Larynx Lab</h1>
-    <p class="sub">Cartilages, muscles, and how they move for pitch, register, and adduction. Chadley Ballantyne, Stetson University</p>
+    <div><h1>Larynx Lab</h1>
+    <p class="sub">Cartilages, muscles, and how they move for pitch, register, and adduction. Chadley Ballantyne, Stetson University</p></div>
+  <div class="layoutbar" id="layoutbar" aria-label="Layout">
+    <div class="lgroup">
+      <span class="llab">Layouts</span>
+      <div class="seg" role="group" aria-label="Layouts">
+        <button type="button" data-preset="all">Everything</button>
+        <button type="button" data-preset="pitch">Pitch</button>
+        <button type="button" data-preset="adduction">Adduction</button>
+        <button type="button" data-preset="register">Register</button>
+        <button type="button" data-preset="anatomy">Anatomy</button>
+      </div>
+    </div>
+    <div class="lgroup">
+      <span class="llab">Show</span>
+      <div class="chips" role="group" aria-label="Panels to show">
+        <button type="button" data-show="p-view" aria-pressed="true">3D</button>
+        <button type="button" data-show="p-readout" aria-pressed="true">Readout</button>
+        <button type="button" data-show="p-slice" aria-pressed="true">Slice</button>
+        <button type="button" data-show="p-tension" aria-pressed="true">Tension</button>
+        <button type="button" data-show="p-bars" aria-pressed="true">Muscles</button>
+        <button type="button" data-show="p-pad" aria-pressed="true">Pad</button>
+        <button type="button" data-show="p-pitch" aria-pressed="true">Pitch</button>
+        <button type="button" data-show="p-sound" aria-pressed="true">Sound</button>
+        <button type="button" data-show="p-parts" aria-pressed="true">Parts</button>
+      </div>
+    </div>
+    <div class="lgroup">
+      <span class="llab">Size</span>
+      <div class="seg" role="group" aria-label="Model size">
+        <button type="button" data-msize="s">S</button>
+        <button type="button" data-msize="m">M</button>
+        <button type="button" data-msize="l" aria-pressed="true">L</button>
+      </div>
+    </div>
+  </div>
   </header>
 
   <div class="main">
     <div class="left">
-      <section class="panel" aria-label="3D larynx">
+      <section class="panel" id="p-view" aria-label="3D larynx">
         <div class="view3d" id="view3d">
           <div class="labels" id="labels"></div>
           <div class="viewbar" role="group" aria-label="View">
@@ -134,7 +266,7 @@ html, button, input, select, label { touch-action: manipulation; }
           </div>
           <div class="hint3d">Drag to turn, scroll or pinch to zoom, tap a part to name it</div>
         </div>
-        <div class="layers">
+        <div class="layers" id="layers">
           <label class="check"><input type="checkbox" id="lyr-hyoid" checked> Hyoid</label>
           <label class="check"><input type="checkbox" id="lyr-epi" checked> Epiglottis</label>
           <label class="check"><input type="checkbox" id="lyr-mus" checked> Muscles</label>
@@ -149,7 +281,7 @@ html, button, input, select, label { touch-action: manipulation; }
         </div>
       </section>
 
-      <section class="panel" aria-label="Readout">
+      <section class="panel" id="p-readout" aria-label="Readout">
         <div class="readout">
           <div class="tile"><span class="k">Pitch</span><span class="v" id="r-note">G3</span><span class="s" id="r-hz">196 Hz</span></div>
           <div class="tile"><span class="k">CT tilt</span><span class="v" id="r-tilt">0°</span><span class="s">thyroid on cricoid</span></div>
@@ -161,12 +293,17 @@ html, button, input, select, label { touch-action: manipulation; }
       </section>
 
       <div class="lower">
-        <section class="panel" aria-label="Fold slice">
+        <section class="panel" id="p-slice" aria-label="Fold slice">
           <h2>Fold slice, front view (coronal)</h2>
           <div class="scopewrap"><canvas class="c2d" id="slice"></canvas></div>
           <p class="note" id="slice-note">Lower edge leads, upper edge follows.</p>
         </section>
-        <section class="panel" aria-label="Muscle activity">
+        <section class="panel" id="p-tension" aria-label="Tension">
+          <h2>Tension in each layer (after Titze 2017, Fig. 5)</h2>
+          <div class="scopewrap"><canvas class="c2d" id="tension"></canvas></div>
+          <p class="note" id="tension-note"></p>
+        </section>
+        <section class="panel" id="p-bars" aria-label="Muscle activity">
           <h2>Muscle activity</h2>
           <div class="bars" id="bars"></div>
           <p class="note">Rough activity levels that drive the model, not measurements. Tap a name to find it on the model.</p>
@@ -175,7 +312,7 @@ html, button, input, select, label { touch-action: manipulation; }
     </div>
 
     <div class="right">
-      <section class="panel" aria-label="Sound">
+      <section class="panel" id="p-sound" aria-label="Sound">
         <div class="row">
           <button type="button" id="play">Play</button>
           <div class="seg" role="group" aria-label="Voice">
@@ -198,7 +335,7 @@ html, button, input, select, label { touch-action: manipulation; }
         <div id="status"></div>
       </section>
 
-      <section class="panel" aria-label="Pitch">
+      <section class="panel" id="p-pitch" aria-label="Pitch">
         <h2>Pitch (CT)</h2>
         <div class="pitchrow">
           <button type="button" id="pdown" aria-label="Pitch down">−</button>
@@ -209,9 +346,9 @@ html, button, input, select, label { touch-action: manipulation; }
         <p class="note">Higher pitch: the CT tilts the thyroid and cricoid toward each other at the front, so the folds get longer, thinner, and stiffer.</p>
       </section>
 
-      <section class="panel" aria-label="Adduction and register">
-        <h2>Adduction and register (Herbst and Švec)</h2>
-        <div class="scopewrap"><canvas class="c2d" id="pad"></canvas></div>
+      <section class="panel" id="p-pad" aria-label="Adduction and register">
+        <h2>Adduction and register (after Herbst et al. 2011)</h2>
+        <div class="padwrap"><canvas class="c2d" id="pad"></canvas></div>
         <div class="row">
           <span class="note">Register</span>
           <div class="seg" role="group" aria-label="Register">
@@ -228,15 +365,60 @@ html, button, input, select, label { touch-action: manipulation; }
             <button type="button" data-add="pressed">Pressed</button>
           </div>
         </div>
-        <p class="note">Left to right: membranous medialization by TA, so thin M2-like folds on the left and thick M1-like folds on the right. Bottom to top: cartilaginous adduction. PCA opens the arytenoids at the bottom; LCA and IA close them toward the top. Drag the dot.</p>
+        <p class="note">Adapted from the four phonation types (FaB, FaD, CaB, CaD) and two adduction controls described by Herbst, Qiu, Schutte, and Švec (2011), building on Herbst, Ternström, and Švec (2009); see References. Drawn here with the abducted side at the bottom so breathing sits below it. Left to right: membranous medialization by TA (falsetto-like to chest-like). Bottom to top: cartilaginous adduction, PCA opening the arytenoids and LCA and IA closing them. Drag the dot.</p>
       </section>
 
-      <section class="panel" aria-label="Parts">
+      <section class="panel" id="p-parts" aria-label="Parts">
         <h2>Parts</h2>
         <div class="parts" id="parts"></div>
         <p class="keys"><kbd>Space</kbd> play or stop, <kbd>↑</kbd> <kbd>↓</kbd> pitch, <kbd>1</kbd> M2, <kbd>2</kbd> M1</p>
       </section>
     </div>
+  </div>
+
+  <section class="panel refs" id="references" aria-label="References">
+    <h2>References and credits</h2>
+    <p class="note">This lab is a teaching model. The links between muscles, fold shape, tension, and sound are simplified rules drawn from the sources below, not a simulation of vibration. Numbers marked "after" a figure were read from that figure by eye and are approximate.</p>
+    <ol>
+      <li>Herbst, C. T., Qiu, Q., Schutte, H. K., &amp; Švec, J. G. (2011). Membranous and cartilaginous vocal fold adduction in singing. <i>Journal of the Acoustical Society of America, 129</i>(4), 2253–2262. <a href="https://doi.org/10.1121/1.3552874">https://doi.org/10.1121/1.3552874</a><br><span class="use">Used for: the adduction and register pad (four phonation types, membranous medialization and cartilaginous adduction as separate controls).</span></li>
+      <li>Herbst, C. T., Ternström, S., &amp; Švec, J. G. (2009). Investigation of four distinct glottal configurations in classical singing: A pilot study. <i>Journal of the Acoustical Society of America, 125</i>(3), EL104–EL109. <a href="https://doi.org/10.1121/1.3057860">https://doi.org/10.1121/1.3057860</a><br><span class="use">Used for: the idea of the pad (arytenoid adduction and vocal fold thickening adjusted independently).</span></li>
+      <li>Titze, I. R. (2017). Human speech: A restricted use of the mammalian larynx. <i>Journal of Voice, 31</i>(2), 135–141. <a href="https://doi.org/10.1016/j.jvoice.2016.06.003">https://doi.org/10.1016/j.jvoice.2016.06.003</a><br><span class="use">Used for: the stress-stretch curves for cover, ligament, and TA (after Fig. 5), the string equation for pitch (eq. 1), and how TA activity rises with pitch (after the muscle activation plot, Fig. 3).</span></li>
+      <li>Min, Y. B., Titze, I. R., &amp; Alipour-Haghighi, F. (1995). Stress-strain response of the human vocal ligament. <i>Annals of Otology, Rhinology &amp; Laryngology, 104</i>, 563–569. <span class="use">Ligament curve, as reproduced in Titze (2017), Fig. 5.</span></li>
+      <li>Alipour-Haghighi, F., &amp; Titze, I. R. (1985). Viscoelastic modeling of canine vocalis muscle in relaxation. <i>Journal of the Acoustical Society of America, 78</i>, 1939–1943; and (1991). Elastic models of vocal fold tissues. <i>Journal of the Acoustical Society of America, 90</i>, 1326–1331. <span class="use">Mucosa and muscle curves, as reproduced in Titze (2017), Fig. 5.</span></li>
+      <li>Zhang, Z. (2016). Mechanics of human voice production and control. <i>Journal of the Acoustical Society of America, 140</i>(4), 2614–2635. <a href="https://doi.org/10.1121/1.4964509">https://doi.org/10.1121/1.4964509</a><br><span class="use">Used for: vertical thickness of the medial surface driving vertical phase difference and closed phase (after Fig. 8); thin folds closing incompletely; the roles of TA, CT, LCA, and IA in closing the membranous and cartilaginous glottis.</span></li>
+      <li>Yoshinaga, T., &amp; Zhang, Z. (2025). Thyroarytenoid muscle fiber orientation regulates the ability to modulate vocal fold vertical thickness. <i>PLoS ONE, 20</i>(12), e0337735. <a href="https://doi.org/10.1371/journal.pone.0337735">https://doi.org/10.1371/journal.pone.0337735</a><br><span class="use">Used for: TA bulging the lower part of the fold inward (thickness about 2.5 to 5.1 mm), LCA bringing the upper part in slightly more, and CT thinning the fold slightly.</span></li>
+    </ol>
+    <p class="note">The body-cover view of the vocal fold (cover, ligament, body) follows Hirano's layered structure as described in Zhang (2016). The sound uses the closure pulse and vowel resonances from the Vowel Synth Lab. The 3D shapes are original, modeled by hand in code from standard laryngeal anatomy for teaching, and are not traced from any published image. 3D rendering by <a href="https://threejs.org">three.js</a> (MIT License).</p>
+    <p class="note">Larynx Lab by Chadley Ballantyne, Stetson University.</p>
+  </section>
+</div>
+
+<div id="mobile" hidden>
+  <div class="mtabs" role="tablist" aria-label="Panels">
+    <button type="button" role="tab" data-tab="controls" aria-selected="true">Controls</button>
+    <button type="button" role="tab" data-tab="slice" aria-selected="false">Folds</button>
+    <button type="button" role="tab" data-tab="muscles" aria-selected="false">Muscles</button>
+    <button type="button" role="tab" data-tab="parts" aria-selected="false">Parts</button>
+    <button type="button" role="tab" data-tab="sound" aria-selected="false">Sound</button>
+    <button type="button" role="tab" data-tab="display" aria-selected="false">View</button>
+  </div>
+  <div class="mpanes" id="mpanes"></div>
+</div>
+<div class="mbar" id="mbar">
+  <button type="button" id="mplay">Play</button>
+  <button type="button" id="mdown" aria-label="Pitch down">−</button>
+  <span class="mnote" id="mnote">G3</span>
+  <input type="range" class="dk-only" id="mpitch" min="43" max="67" step="1" value="55" aria-label="Pitch">
+  <button type="button" id="mup" aria-label="Pitch up">+</button>
+  <div class="seg" role="group" aria-label="Register">
+    <button type="button" data-reg="m2">M2</button>
+    <button type="button" data-reg="m1">M1</button>
+  </div>
+  <div class="seg dk-only" role="group" aria-label="Closure">
+    <button type="button" data-add="breathe">Breathe</button>
+    <button type="button" data-add="breathy">Breathy</button>
+    <button type="button" data-add="balanced">Balanced</button>
+    <button type="button" data-add="pressed">Pressed</button>
   </div>
 </div>
 
@@ -261,7 +443,7 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t *
 const state = {
   voice: "low", midi: 55, vowel: "a", vol: 0.6, playing: false,
   ta: 0.72,      // pad x: membranous medialization (TA), 0 = M2-like, 1 = M1-like
-  add: 0.66,     // pad y: cartilaginous adduction, 0 = open for breathing, 1 = pressed
+  add: 0.86,     // pad y: cartilaginous adduction, 0 = open for breathing, 1 = pressed
   selected: null, vib: true, allLabels: false
 };
 const RANGE = { low: [43, 67], treble: [55, 81] };   // G2-G4, G3-A5
@@ -270,6 +452,28 @@ const hzOf = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const noteName = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 
 /* ---------------- derived physiology (simple rules, stated in the README) ---------------- */
+/* ---------- layer tension (stress against stretch), digitized from Titze (2017), Fig. 5 ----------
+   Stress in kPa, strain as a fraction of resting length. Cover = Titze's mucosa curve; ligament after Min et al.;
+   TA = passive muscle plus an active part that grows with TA activity (peak about 105 kPa near 20% stretch). */
+const TEN = {
+  cover: (e) => 0.54 * (Math.exp(8.5 * (e + 0.25)) - 1),
+  lig: (e) => Math.max(e < -0.1 ? 0 : 1.64 * (Math.exp(13 * (e + 0.1)) - 1), 0.54 * (Math.exp(8.5 * (e + 0.25)) - 1)),
+  taPas: (e) => 0.9 * (Math.exp(7.8 * (e + 0.25)) - 1),
+  taAct: (e) => 105 * Math.exp(-Math.pow((e - 0.2) / 0.4, 2)),
+};
+TEN.ta = (e, a) => TEN.taPas(e) + a * TEN.taAct(e);
+const RHO = 1.04, E_MIN = -0.25, E_MAX = 0.45;
+const L0CM = { low: 1.6, treble: 1.0 };
+function layerState(e, aTA, x) {
+  const sT = TEN.ta(e, aTA), sL = TEN.lig(e), sCv = TEN.cover(e), sC = Math.max(sL, sCv);
+  const wf = 0.15 + 0.7 * x;                                   // how much the body counts toward pitch
+  const eff = Math.max(sC, wf * sT + (1 - wf) * sC);           // the stiffer of the two wins once the ligament takes over
+  const share = sT / (sT + sC);                                // share of the tension carried by the TA
+  return { sT, sL, sCv, sC, eff, share, wb: share * Math.sqrt(x) };
+}
+// string equation (Titze 2017, eq. 1): f0 = (1 / 2L) * sqrt(stress / density)
+const stringF0 = (e, aTA, x, L0) => Math.sqrt(layerState(e, aTA, x).eff * 1e4 / RHO) / (2 * L0 * (1 + e));
+
 function derive() {
   const [lo, hi] = RANGE[state.voice];
   const p = clamp((state.midi - lo) / (hi - lo));
@@ -279,10 +483,19 @@ function derive() {
   d.voiced = smooth(0.2, 0.3, y);                         // below about y 0.25 the folds are too far apart to vibrate
   d.iaClose = smooth(0.4, 0.82, y);                        // IA: 0 = no slide, 1 = arytenoid bodies touching
   d.chink = 1 - d.iaClose;                                 // gap between the arytenoids (posterior chink)
-  d.tilt = 16 * Math.pow(p, 0.9) * (1 - 0.25 * x);         // CT tilt in degrees; TA takes part of the work in M1
+  // TA activity rises with pitch in M1, as in Titze's muscle activation plot (2017, Fig. 3)
+  d.aTA = 0.05 + (0.15 + 0.65 * p) * Math.min(1, x / 0.78);
+  // find the stretch at which the string equation gives the target pitch
+  const L0 = L0CM[state.voice], target = hzOf(state.midi);
+  let e = E_MIN;
+  while (e < E_MAX && stringF0(e, d.aTA, x, L0) < target) e += 0.002;
+  d.floor = stringF0(E_MIN, d.aTA, x, L0) > target * 1.03;
+  d.ceil = e >= E_MAX;
+  d.e = e; d.L0 = L0; d.f0calc = stringF0(e, d.aTA, x, L0);
+  Object.assign(d, layerState(e, d.aTA, x));
   d.act = {
-    ct: clamp(0.08 + 0.9 * p * (1 - 0.3 * x)),
-    ta: x,
+    ct: clamp(0.05 + 0.95 * (e + 0.1) / 0.5),
+    ta: clamp(d.aTA),
     lca: clamp(1.15 * y - 0.12),
     ia: clamp((y - 0.35) / 0.55),
     pca: clamp((0.38 - y) / 0.38)
@@ -290,19 +503,29 @@ function derive() {
   // vocal process half-gap target (mm from midline)
   // LCA: rotation brings the vocal processes in (membranous glottis closed by about y 0.55)
   d.vpGap = y < 0.25 ? lerp(7, 2.2, y / 0.25) : y < 0.55 ? lerp(2.2, 0.15, (y - 0.25) / 0.3) : lerp(0.15, 0, (y - 0.55) / 0.45);
-  d.taPull = 0.9 * x;                                      // TA pulls the arytenoids forward (shortens the fold)
+  d.taPull0 = 0.6 * x;                                     // TA pulls the arytenoids forward (shortens the fold)
   d.bulge = 0.9 * x;                                       // TA medializes the membranous fold
-  d.thick = (1.4 + 1.8 * x) * (1 - 0.35 * p);              // vibrating thickness, mm
-  d.vpd = (14 + 56 * x) * (1 - 0.55 * p);                  // vertical phase difference, degrees
-  d.cq = d.voiced * clamp(0.18 + 0.28 * x + 0.16 * clamp((y - 0.5) / 0.5) - 0.12 * d.chink, 0.05, 0.7);
-  d.amp = d.voiced * (0.7 + 0.35 * (1 - x)) * (1 - 0.3 * p); // vibration amplitude, mm
+  // vertical thickness of the medial surface (Yoshinaga and Zhang 2025: TA 2.5 to 5.1 mm; CT thins it about 10%;
+  // LCA pushes the upper part in more, thinning it a little), and thinning as the fold is stretched
+  const lcaPress = clamp((y - 0.6) / 0.4);
+  d.thick = (2.5 + 2.6 * x) * (1 - 0.1 * d.act.ct) * (1 - 0.06 * lcaPress) / (1 + 0.8 * Math.max(0, e)) * (state.voice === "treble" ? 0.85 : 1);
+  // TA bulges the lower edge in (rectangular glottis); thin folds and LCA give a convergent glottis
+  d.conv = 0.5 * (1 - x) - 0.3 * x + 0.25 * lcaPress;
+  // thin folds get pushed apart and do not close fully (Zhang 2016)
+  d.gapRes = d.voiced * Math.max(0, 3.0 - d.thick) * 0.5 * (1 - clamp((y - 0.86) / 0.1));
+  d.fullClose = d.gapRes < 0.05;
+  // thicker medial surface: larger vertical phase difference and longer closed phase (Zhang 2016, Fig. 8)
+  d.vpd = clamp((8 + 38 * (d.thick - 2.2)) * (0.55 + 0.45 * d.wb / 0.85), 6, 140);
+  d.cq = d.fullClose ? d.voiced * clamp(0.1 + 0.11 * (d.thick - 2.2) + 0.12 * clamp((y - 0.5) / 0.5) - 0.15 * d.chink, 0.05, 0.7) : 0;
+  d.amp = d.voiced * (0.8 + 0.3 * (1 - x)) * (1 - 0.25 * p); // vibration amplitude, mm
   d.reg = x >= 0.5 ? "M1" : "M2";
   d.glot = y < 0.25 ? "Open" : y < 0.5 ? "Breathy" : y < 0.8 ? "Back gap" : y < 0.92 ? "Closed" : "Pressed";
-  // sound
-  d.sigmaMs = 0.34 - 0.18 * x - 0.1 * clamp((y - 0.3) / 0.7);   // closure pulse width (ms): narrower = brighter
-  d.pulse = d.voiced * (0.45 + 0.3 * x + 0.35 * clamp((y - 0.3) / 0.7));
-  d.openDamp = 0.35 + 1.0 * d.chink + 0.4 * (1 - x);
-  d.noise = d.chink * 0.9 * d.voiced + (1 - d.voiced) * 0.25;
+  // sound: thicker folds and firmer closure make a narrower, stronger closure pulse
+  const addT = clamp((y - 0.3) / 0.7);
+  d.sigmaMs = clamp(0.40 - 0.07 * (d.thick - 2.5) - 0.08 * addT + (d.fullClose ? 0 : 0.08), 0.1, 0.45);
+  d.pulse = d.voiced * (0.4 + 0.13 * (d.thick - 2.5) + 0.3 * addT) * (d.fullClose ? 1 : 0.65);
+  d.openDamp = 0.35 + 1.0 * d.chink + 0.4 * (1 - x) + (d.fullClose ? 0 : 0.5);
+  d.noise = d.chink * 0.9 * d.voiced + (1 - d.voiced) * 0.25 + (d.fullClose ? 0 : 0.15 * d.voiced);
   return d;
 }
 
@@ -635,8 +858,9 @@ function buildFolds(d, theta) {
       const t = i / NS;
       const L = new THREE.Vector3().lerpVectors(commissure, VP, t);
       const rest = Math.abs(L.x) - d.bulge * Math.pow(Math.sin(Math.PI * t), 0.8) * (t < 0.95 ? 1 : 0);
-      const xu = Math.max(0.03, rest + medialOffset(t, theta, vpd, d));
-      const xl = Math.max(0.03, rest + medialOffset(t, theta, 0, d));
+      const sh = Math.pow(Math.sin(Math.PI * clamp(t * 1.05)), 0.8);
+      const xu = Math.max(0.03, rest + d.gapRes * sh + medialOffset(t, theta, vpd, d));
+      const xl = Math.max(0.03, rest + (d.gapRes + d.conv) * sh + medialOffset(t, theta, 0, d));
       const Lr = thyGroup.worldToLocal(L.clone()).add(PIVOT);   // where this point sits on the thyroid's own frame
       const wall = Math.min(7, thyInnerHalf(Lr.z));
       const lat = Math.max(Math.max(xu, xl) + 0.8, Math.min(wall, Math.max(xu, xl) + 3.2));   // TA fills the rest out to the thyroid
@@ -778,10 +1002,10 @@ const PARTS = {
     note: "On the back of the cricoid. It rotates the vocal processes out and is the only muscle that opens the folds." },
   folds: { name: "Vocal folds", grp: "Other structures", meshes: [folds[1].mesh, folds[-1].mesh], anchor: () => new THREE.Vector3().lerpVectors(commissure, vpW[1], 0.7).add(new THREE.Vector3(4.5, -1, 0)),
     note: "Layered: the cover on the outside (orange), the vocal ligament (yellow), and the TA as the body (red). The front ends meet inside the thyroid angle; the back ends attach to the vocal processes.",
-    now: (d) => `Vibrating thickness about ${d.thick.toFixed(1)} mm` },
+    now: (d) => `Vibrating thickness about ${d.thick.toFixed(1)} mm; ${d.wb > 0.5 ? "body and cover vibrating" : "mostly the cover vibrating"}` },
   ligament: { name: "Vocal ligament", grp: "Other structures", lines: [folds[1].line, folds[-1].line], anchor: () => new THREE.Vector3().lerpVectors(commissure, vpW[-1], 0.25).add(new THREE.Vector3(-1, 0, 0)),
     note: "The stiff layer between the cover and the TA. It carries more of the tension as pitch rises.",
-    now: (d) => `Fold length ${d.len.toFixed(1)} mm, ${d.stretch >= 0 ? "+" : ""}${d.stretch.toFixed(0)}% from the bottom of the range` },
+    now: (d) => `Stretch ${d.e >= 0 ? "+" : ""}${Math.round(d.e * 100)}%, ligament ${Math.round(d.sL)} kPa, TA ${Math.round(d.sT)} kPa` },
   glottis: { name: "Membranous and cartilaginous glottis", grp: "Other structures", anchor: () => new THREE.Vector3(0, 1.5, (commissure.z + vpW[1].z) / 2),
     note: "The front part (green line) lies between the vibrating folds. The back part (blue line) lies between the vocal processes and arytenoids.",
     now: (d) => `Vocal processes ${Math.max(0, vpW[1].x - vpW[-1].x).toFixed(1)} mm apart, arytenoid bodies ${d.bodyGap.toFixed(1)} mm apart` },
@@ -824,9 +1048,10 @@ function select(k) {
 }
 function updateInfo() {
   const k = state.selected, el = $("info");
+  el.classList.toggle("empty", !k);
   if (!k) { el.innerHTML = `<div class="grp">Tap a part</div><h3>Nothing selected</h3><p class="note">Tap any part of the model, or pick one from the Parts list, to see its name and what it does.</p>`; return; }
   const p = PARTS[k];
-  el.innerHTML = `<div class="grp">${p.grp}</div><h3>${p.name}</h3><p>${p.note}</p>${p.now && lastD ? `<p class="now">${p.now(lastD)}</p>` : ""}`;
+  el.innerHTML = `<button type="button" class="close" aria-label="Close">×</button><div class="grp">${p.grp}</div><h3>${p.name}</h3><p>${p.note}</p>${p.now && lastD ? `<p class="now">${p.now(lastD)}</p>` : ""}`;
 }
 
 // picking
@@ -883,26 +1108,29 @@ function fitCanvas(c) {
 function drawSlice(d, theta) {
   const [g, W, H] = fitCanvas($("slice"));
   g.clearRect(0, 0, W, H);
-  const sc = Math.min(W / 24, H / 14.5), cx = W / 2, cy = H * 0.36;
+  const sc = Math.min(W / 24, H / 13), cx = W / 2, cy = H * 0.28;
   const X = (mm) => cx + mm * sc, Y = (mm) => cy - mm * sc;
   // midline
   g.strokeStyle = "#233042"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, 6); g.lineTo(cx, H - 6); g.stroke(); g.setLineDash([]);
   const vpd = d.vpd * Math.PI / 180;
-  const midRest = Math.max(0, Math.abs(vpW[1].x) * 0.5 - d.bulge);    // membranous rest gap at mid-fold
-  const xu = Math.max(0, midRest + medialOffset(0.5, theta, vpd, d));
-  const xl = Math.max(0, midRest + medialOffset(0.5, theta, 0, d));
+  const midRest = Math.max(0, Math.abs(vpW[1].x) * 0.5 - d.bulge) + d.gapRes;    // membranous rest gap at mid-fold
+  const restU = midRest, restL = midRest + d.conv;
+  const xu = Math.max(0, restU + medialOffset(0.5, theta, vpd, d));
+  const xl = Math.max(0, restL + medialOffset(0.5, theta, 0, d));
+  // the body moves only as much as it takes part in the vibration; the rest of the motion is the cover alone
+  const bu = Math.max(xu + 0.35, Math.max(0, restU) + d.wb * (xu - Math.max(0, restU)) + 0.8);
+  const bl = Math.max(xl + 0.35, Math.max(0, restL) + d.wb * (xl - Math.max(0, restL)) + 0.8);
   const T = d.thick, lat = 8;
   for (const s of [-1, 1]) {
     const P = (x, y) => [X(s * x), Y(y)];
-    // body (TA)
-    g.fillStyle = "#c0392b";
-    g.beginPath(); g.moveTo(...P(lat, 1.6)); g.lineTo(...P(xu + 1.6, 0.9)); g.lineTo(...P(xu + 0.25, 0)); g.lineTo(...P(xl + 0.25, -T));
-    g.lineTo(...P(xl + 3, -T - 2.6)); g.lineTo(...P(lat, -T - 6)); g.closePath(); g.fill();
-    // cover
-    g.strokeStyle = "#e8955a"; g.lineWidth = Math.max(3, 0.6 * sc); g.lineJoin = "round";
-    g.beginPath(); g.moveTo(...P(xu + 2.6, 1.05)); g.lineTo(...P(xu + 0.3, 0)); g.lineTo(...P(xl + 0.3, -T)); g.lineTo(...P(xl + 3, -T - 2.6)); g.stroke();
-    // ligament
-    g.fillStyle = "#f2c230"; g.beginPath(); g.arc(...P(xu + 1.3, -0.35), Math.max(3, 0.45 * sc), 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#c0392b";   // body (TA)
+    g.beginPath(); g.moveTo(...P(lat, 1.6)); g.lineTo(...P(bu + 2.4, 0.55)); g.lineTo(...P(bu, -0.15)); g.lineTo(...P(bl, -T + 0.15));
+    g.lineTo(...P(bl + 2.6, -T - 2.0)); g.lineTo(...P(lat, -T - 3.4)); g.closePath(); g.fill();
+    g.fillStyle = "#e8955a";   // cover, between the surface and the body
+    g.beginPath(); g.moveTo(...P(xu + 2.6, 1.05)); g.lineTo(...P(xu, 0)); g.lineTo(...P(xl, -T)); g.lineTo(...P(xl + 3, -T - 2.6));
+    g.lineTo(...P(bl + 2.6, -T - 2.0)); g.lineTo(...P(bl, -T + 0.15)); g.lineTo(...P(bu, -0.15)); g.lineTo(...P(bu + 2.4, 0.55)); g.closePath(); g.fill();
+    g.fillStyle = "#f2c230";   // ligament, at the boundary near the upper edge
+    g.beginPath(); g.arc(...P(bu - 0.05, -0.45), Math.max(3, 0.4 * sc), 0, Math.PI * 2); g.fill();
   }
   // contact
   g.lineWidth = 4; g.strokeStyle = "#3ecf8e";
@@ -912,44 +1140,120 @@ function drawSlice(d, theta) {
   }
   // labels
   g.font = "12px IBM Plex Sans, system-ui, sans-serif"; g.fillStyle = "#c9d3e0"; g.textAlign = "left";
-  g.fillText("cover", X(3.4), Y(2.2)); g.fillText("ligament", X(3.4), Y(-0.9)); g.fillText("body (TA)", X(3.8), Y(-T - 2.4));
-  // edge labels at the left, with leaders to the left fold's edges
+  g.fillText("cover", X(3.4), Y(2.0)); g.fillText("ligament", X(3.4), Y(-1.1)); g.fillText("body (TA)", X(3.8), Y(-T - 1.4));
   g.textAlign = "left"; g.fillStyle = "#c9d3e0"; g.strokeStyle = "rgba(201,211,224,0.5)"; g.lineWidth = 1;
-  const lx = 78;
-  g.fillText("upper edge", 8, Y(1.6) + 4); g.fillText("lower edge", 8, Y(-T - 1.8) + 4);
-  const Yu = Y(1.6), Yl = Y(-T - 1.8);
+  const lx = 78, Yu = Y(1.6), Yl = Y(-T - 1.8);
+  g.fillText("upper edge", 8, Yu + 4); g.fillText("lower edge", 8, Yl + 4);
   g.beginPath(); g.moveTo(lx, Yu); g.lineTo(X(-xu - 0.3), Y(0)); g.moveTo(lx, Yl); g.lineTo(X(-xl - 0.3), Y(-T)); g.stroke();
   g.textAlign = "center"; g.fillStyle = "#8b97a8";
   g.fillText(d.voiced < 0.05 ? "Not vibrating: folds too far apart" : state.vib ? "Slowed down: one cycle every 1.5 s" : "Vibration paused", cx, H - 8);
 }
+function drawTension(d) {
+  const [g, W, H] = fitCanvas($("tension"));
+  g.clearRect(0, 0, W, H);
+  if (W < 50) return;
+  const ml = 40, mr = 10, mt = 26, mb = 30, w = W - ml - mr, h = H - mt - mb, SMAX = 200;
+  const X = (e) => ml + (e - E_MIN) / (E_MAX - E_MIN) * w, Y = (s) => mt + h - Math.min(s, SMAX * 1.04) / SMAX * h;
+  g.font = "11px IBM Plex Sans, system-ui, sans-serif";
+  // grid and axes
+  g.strokeStyle = "#233042"; g.lineWidth = 1; g.fillStyle = "#8b97a8";
+  g.textAlign = "right";
+  for (const s of [0, 50, 100, 150, 200]) { g.beginPath(); g.moveTo(ml, Y(s)); g.lineTo(ml + w, Y(s)); g.stroke(); g.fillText(String(s), ml - 5, Y(s) + 4); }
+  g.textAlign = "center";
+  for (const e of [-0.2, 0, 0.2, 0.4]) { g.beginPath(); g.moveTo(X(e), mt); g.lineTo(X(e), mt + h); g.stroke(); g.fillText((e > 0 ? "+" : "") + Math.round(e * 100) + "%", X(e), mt + h + 14); }
+  g.fillText("stretch from resting length", ml + w / 2, H - 3);
+  g.save(); g.translate(11, mt + h / 2); g.rotate(-Math.PI / 2); g.fillText("stress, kPa", 0, 0); g.restore();
+  // curves
+  const curve = (fn, color, dash = []) => {
+    g.strokeStyle = color; g.lineWidth = 2.2; g.setLineDash(dash); g.beginPath();
+    let first = true;
+    for (let e = E_MIN; e <= E_MAX + 1e-9; e += 0.005) { const s = fn(e); if (s > SMAX * 1.04) break; const px = X(e), py = Y(s); if (first) { g.moveTo(px, py); first = false; } else g.lineTo(px, py); }
+    g.stroke(); g.setLineDash([]);
+  };
+  curve((e) => TEN.ta(e, 0.1), "rgba(192,57,43,0.45)", [4, 4]);
+  curve(TEN.cover, "#e8955a");
+  curve(TEN.lig, "#f2c230");
+  curve((e) => TEN.ta(e, d.aTA), "#e0544a");
+  // where the folds are now
+  g.strokeStyle = "#c9d3e0"; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(d.e), mt); g.lineTo(X(d.e), mt + h); g.stroke(); g.setLineDash([]);
+  const dot = (s, color, r = 5) => { g.fillStyle = color; g.strokeStyle = "#0f141c"; g.lineWidth = 1.5; g.beginPath(); g.arc(X(d.e), Y(s), r, 0, Math.PI * 2); g.fill(); g.stroke(); };
+  dot(d.sCv, "#e8955a"); dot(d.sL, "#f2c230"); dot(d.sT, "#e0544a");
+  g.fillStyle = "#ffffff"; g.strokeStyle = "#0f141c"; g.beginPath(); g.rect(X(d.e) - 4, Y(d.eff) - 4, 8, 8); g.fill(); g.stroke();
+  // legend and headline
+  g.textAlign = "left"; g.font = "600 12px IBM Plex Sans, system-ui, sans-serif"; g.fillStyle = "#e6eaf0";
+  const who = d.wb > 0.5 ? "The TA (body) carries most of the tension" : d.sL > d.sCv * 1.2 ? "The ligament carries most of the tension" : "The cover and ligament carry the tension";
+  g.fillText(who, ml + 4, 16);
+  g.font = "11px IBM Plex Sans, system-ui, sans-serif";
+  const leg = [["#e0544a", "TA now"], ["#f2c230", "ligament"], ["#e8955a", "cover"], ["rgba(192,57,43,0.6)", "TA at 10% (Titze)"]];
+  let ly = mt + 12;
+  g.fillStyle = "rgba(15,20,28,0.85)"; g.fillRect(ml + 4, mt + 2, 128, 78);
+  for (const [c, t] of leg) { g.fillStyle = c; g.fillRect(ml + 8, ly - 7, 14, 3); g.fillStyle = "#c9d3e0"; g.fillText(t, ml + 26, ly - 3); ly += 15; }
+  g.fillStyle = "#ffffff"; g.fillRect(ml + 11, ly - 9, 7, 7); g.fillStyle = "#c9d3e0"; g.fillText("stress that sets pitch", ml + 26, ly - 3);
+  $("tension-note").textContent = `String equation f₀ = 1/(2L) × √(σ/ρ): L ${(d.L0 * 10 * (1 + d.e)).toFixed(1)} mm, σ ${Math.round(d.eff)} kPa gives ${Math.round(d.f0calc)} Hz.` +
+    (d.floor ? " With this much TA the folds can't get slack enough for this note." : d.ceil ? " This note needs more stretch than the model allows." : "") +
+    " Stress curves after Titze (2017), Fig. 5; the TA curve moves with TA activity.";
+}
 function drawPad() {
   const [g, W, H] = fitCanvas($("pad"));
+  const cs = getComputedStyle(document.documentElement);
+  const ink = cs.getPropertyValue("--ink").trim() || "#1b1f27", muted = cs.getPropertyValue("--muted").trim() || "#5d6573", line = cs.getPropertyValue("--line").trim() || "#d9dce3";
   g.clearRect(0, 0, W, H);
-  const m = 10, w = W - 2 * m, h = H - 2 * m;
+  const m = 12, w = W - 2 * m, h = H - 2 * m;
   const X = (v) => m + v * w, Y = (v) => m + (1 - v) * h;
-  // breathing band
-  g.fillStyle = "rgba(143,160,173,0.18)"; g.fillRect(X(0), Y(0.25), w, Y(0) - Y(0.25));
-  g.fillStyle = "rgba(242,194,48,0.12)"; g.fillRect(X(0), Y(0.5), w, Y(0.25) - Y(0.5));
-  g.fillStyle = "rgba(242,194,48,0.05)"; g.fillRect(X(0), Y(0.8), w, Y(0.5) - Y(0.8));
-  g.fillStyle = "rgba(192,57,43,0.14)"; g.fillRect(X(0), Y(1), w, Y(0.92) - Y(1));
-  g.strokeStyle = "#233042"; g.lineWidth = 1;
-  g.strokeRect(X(0), Y(1), w, h);
-  g.beginPath(); g.moveTo(X(0.5), Y(0)); g.lineTo(X(0.5), Y(1)); g.stroke();
-  g.font = "12px IBM Plex Sans, system-ui, sans-serif"; g.fillStyle = "#c9d3e0";
-  g.textAlign = "left"; g.fillText("Falsetto-like (M2)", X(0) + 6, Y(1) + 16); g.fillText("Breathy M2", X(0) + 6, Y(0.25) - 8);
-  g.textAlign = "right"; g.fillText("Chest-like (M1)", X(1) - 6, Y(1) + 16); g.fillText("Breathy M1", X(1) - 6, Y(0.25) - 8);
-  g.textAlign = "center"; g.fillStyle = "#8b97a8";
-  g.fillText("Open for breathing (PCA), no voice", X(0.5), Y(0.12) + 4);
-  g.fillText("pressed", X(0.5), Y(0.96) + 4);
-  g.fillText("gap at the back closes (IA)", X(0.5), Y(0.66) + 4);
-  g.fillText("← less TA    more TA →", X(0.5), Y(0.37) + 4);
+  const font = (px, wt = 400, it = false) => `${it ? "italic " : ""}${wt} ${px}px "IBM Plex Sans", system-ui, sans-serif`;
+  // breathing band at the bottom
+  g.fillStyle = "rgba(143,160,173,0.16)"; g.fillRect(X(0), Y(0.25), w, Y(0) - Y(0.25));
+  g.strokeStyle = line; g.lineWidth = 1; g.setLineDash([4, 4]);
+  g.beginPath(); g.moveTo(X(0), Y(0.25)); g.lineTo(X(1), Y(0.25)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = muted; g.font = font(12); g.textAlign = "center";
+  g.fillText("Open for breathing (PCA), no voice", X(0.5), (Y(0.25) + Y(0)) / 2 + 4);
+  // axes crossing in the middle of the voicing field, double-headed arrows as in the paper
+  const cx = X(0.5), cy = Y(0.625), top = Y(1) + 6, bot = Y(0.25) - 6, left = X(0) + 6, right = X(1) - 6;
+  const arrow = (x0, y0, x1, y1) => {
+    const a = Math.atan2(y1 - y0, x1 - x0), k = 7;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    for (const [px, py, aa] of [[x1, y1, a], [x0, y0, a + Math.PI]]) {
+      g.beginPath(); g.moveTo(px, py); g.lineTo(px - k * Math.cos(aa - 0.45), py - k * Math.sin(aa - 0.45));
+      g.moveTo(px, py); g.lineTo(px - k * Math.cos(aa + 0.45), py - k * Math.sin(aa + 0.45)); g.stroke();
+    }
+  };
+  g.strokeStyle = ink; g.lineWidth = 1.4;
+  arrow(left + 14, cy, right - 14, cy);
+  arrow(cx, top + 12, cx, bot - 4);
+  g.fillStyle = ink; g.font = font(12, 600);
+  g.textAlign = "left"; g.fillText("––", left - 2, cy + 4);
+  g.textAlign = "right"; g.fillText("++", right + 2, cy + 4);
+  g.textAlign = "center"; g.fillText("++", cx, top + 4); g.fillText("––", cx, bot + 6);
+  // axis names, small italic gray like the figure
+  g.fillStyle = muted; g.font = font(11, 400, true);
+  const hl = "membranous medialization";
+  if (g.measureText(hl).width > cx - left - 26) g.font = font(10, 400, true);
+  g.textAlign = "left"; g.fillText(hl, left + 16, cy - 6);
+  g.font = font(11, 400, true);
+  const vlab = (txt, y0) => { g.save(); g.translate(cx + 6, y0); g.rotate(Math.PI / 2); g.textAlign = "left"; g.fillText(txt, 0, 0); g.restore(); };
+  const fitV = (txt, room) => { let px = 11; g.font = font(px, 400, true); while (px > 8 && g.measureText(txt).width > room) { px -= 0.5; g.font = font(px, 400, true); } return g.measureText(txt).width <= room; };
+  if (fitV("cartilaginous", cy - top - 30)) vlab("cartilaginous", top + 22);
+  if (fitV("adduction", bot - cy - 16)) vlab("adduction", cy + 10);
+  // quadrant names: capital D and B carry the meaning, as in the figure
+  const quad = (qx, qy, line1, code) => {
+    const x = X(qx), y = Y(qy);
+    g.textAlign = "center"; g.fillStyle = ink; g.font = font(W < 330 ? 12.5 : 14, 600);
+    g.fillText(line1, x, y);
+    g.fillStyle = muted; g.font = font(11); g.fillText(code, x, y + 15);
+  };
+  quad(0.25, 0.86, "Adducted falsetto", "FaD");
+  quad(0.75, 0.86, "Adducted chest", "CaD");
+  quad(0.25, 0.43, "Abducted falsetto", "FaB");
+  quad(0.75, 0.43, "Abducted chest", "CaB");
+  g.fillStyle = muted; g.font = font(10, 400, true); g.textAlign = "right";
+  g.fillText("after Herbst et al. (2011)", X(1) - 6, Y(0) - 6);
   // dot
-  g.fillStyle = "#5aa9ef"; g.strokeStyle = "#fff"; g.lineWidth = 2;
+  g.fillStyle = "#1f6fb2"; g.strokeStyle = "#fff"; g.lineWidth = 2.5;
   g.beginPath(); g.arc(X(state.ta), Y(state.add), 9, 0, Math.PI * 2); g.fill(); g.stroke();
 }
 let padDrag = false;
 function padSet(e) {
-  const r = $("pad").getBoundingClientRect(), m = 10;
+  const r = $("pad").getBoundingClientRect(), m = 12;
   state.ta = clamp((e.clientX - r.left - m) / (r.width - 2 * m));
   state.add = clamp(1 - (e.clientY - r.top - m) / (r.height - 2 * m));
   changed();
@@ -1091,6 +1395,7 @@ async function setPlaying(on) {
   if (on) { await startAudio(); if (ctx.state === "suspended") await ctx.resume(); }
   state.playing = on;
   $("play").textContent = on ? "Stop" : "Play"; $("play").classList.toggle("on", on);
+  $("mplay").textContent = on ? "Stop" : "Play"; $("mplay").classList.toggle("on", on);
   changed();
 }
 $("play").addEventListener("click", () => setPlaying(!state.playing));
@@ -1101,8 +1406,8 @@ $("play").addEventListener("click", () => setPlaying(!state.playing));
 function pressGroup(sel, attr, val) { document.querySelectorAll(sel).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === val))); }
 function setRangeForVoice() {
   const [lo, hi] = RANGE[state.voice];
-  $("pitch").min = lo; $("pitch").max = hi;
-  state.midi = clamp(state.midi, lo, hi); $("pitch").value = state.midi;
+  $("pitch").min = lo; $("pitch").max = hi; $("mpitch").min = lo; $("mpitch").max = hi;
+  state.midi = clamp(state.midi, lo, hi); $("pitch").value = state.midi; $("mpitch").value = state.midi;
   $("prange").textContent = `range ${noteName(lo)} to ${noteName(hi)}`;
 }
 document.querySelectorAll("[data-voice]").forEach((b) => b.addEventListener("click", () => {
@@ -1113,7 +1418,8 @@ document.querySelectorAll("[data-voice]").forEach((b) => b.addEventListener("cli
 document.querySelectorAll("[data-vowel]").forEach((b) => b.addEventListener("click", () => { state.vowel = b.dataset.vowel; pressGroup("[data-vowel]", "vowel", state.vowel); changed(); }));
 $("vol").addEventListener("input", (e) => { state.vol = e.target.value / 100; $("vol-out").textContent = e.target.value + "%"; changed(); });
 $("pitch").addEventListener("input", (e) => { state.midi = +e.target.value; changed(); });
-const stepPitch = (k) => { const [lo, hi] = RANGE[state.voice]; state.midi = clamp(state.midi + k, lo, hi); $("pitch").value = state.midi; changed(); };
+const stepPitch = (k) => { const [lo, hi] = RANGE[state.voice]; state.midi = clamp(state.midi + k, lo, hi); changed(); };
+$("mpitch").addEventListener("input", (e) => { state.midi = +e.target.value; changed(); });
 $("pup").addEventListener("click", () => stepPitch(1)); $("pdown").addEventListener("click", () => stepPitch(-1));
 document.querySelectorAll("[data-reg]").forEach((b) => b.addEventListener("click", () => { state.ta = b.dataset.reg === "m1" ? 0.78 : 0.2; changed(); }));
 const ADD_PRE = { breathe: 0.08, breathy: 0.38, balanced: 0.86, pressed: 0.97 };
@@ -1131,22 +1437,32 @@ document.addEventListener("keydown", (e) => {
    Update loop
    ============================================================ */
 let restLen = null;
-function poseFor(d) {
-  thyGroup.rotation.x = d.tilt * Math.PI / 180;
-  thyGroup.updateMatrixWorld(true);
-  placeArytenoids(d);
+function foldLenAt(tilt, pull, vp0) {
+  thyGroup.rotation.x = tilt * Math.PI / 180; thyGroup.updateMatrixWorld(true);
+  return thyPt(0, 0, 11.2).distanceTo(new THREE.Vector3(vp0.x, vp0.y, vp0.z + pull));
 }
-function computeRestLen() {
-  // fold length at the bottom of the range with the current register and adduction, for the stretch readout
-  const saved = state.midi; state.midi = RANGE[state.voice][0];
-  const d0 = derive(); poseFor(d0);
-  const c = thyPt(0, 0, 11.2), v = aryPt(1, ARY_PTS.vp);
-  state.midi = saved;
-  return c.distanceTo(v);
+function poseFor(d) {
+  // arytenoids first (adduction), measured with no forward pull, then find the CT tilt that gives the stretch
+  d.taPull = 0; placeArytenoids(d);
+  const vp0 = aryPt(1, ARY_PTS.vp);
+  restLen = foldLenAt(0, 0, vp0);
+  const want = restLen * (1 + d.e);
+  let pull = d.taPull0, lo = -6, hi = 24;
+  if (foldLenAt(lo, pull, vp0) > want) {
+    // shorter than the thyroid can tilt back: the TA pulls the arytenoids further forward
+    let a = pull, b = 5;
+    for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if (foldLenAt(lo, m, vp0) > want) a = m; else b = m; }
+    pull = (a + b) / 2; d.tilt = lo;
+  } else {
+    for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (foldLenAt(m, pull, vp0) < want) lo = m; else hi = m; }
+    d.tilt = (lo + hi) / 2;
+  }
+  d.taPull = pull;
+  thyGroup.rotation.x = d.tilt * Math.PI / 180; thyGroup.updateMatrixWorld(true);
+  placeArytenoids(d);
 }
 function changed() {
   const d = derive();
-  restLen = computeRestLen();
   poseFor(d);
   const c = thyPt(0, 0, 11.2), v = aryPt(1, ARY_PTS.vp);
   d.len = c.distanceTo(v); d.stretch = (d.len / restLen - 1) * 100;
@@ -1155,20 +1471,25 @@ function changed() {
   lastD = d;
   // readouts
   $("r-note").textContent = noteName(state.midi); $("r-hz").textContent = Math.round(hzOf(state.midi)) + " Hz";
-  $("pnote").textContent = noteName(state.midi);
+  $("pnote").textContent = noteName(state.midi); $("mnote").textContent = noteName(state.midi);
+  $("pitch").value = state.midi; $("mpitch").value = state.midi;
   $("r-tilt").textContent = d.tilt.toFixed(1) + "°";
-  $("r-len").textContent = d.len.toFixed(1) + " mm"; $("r-stretch").textContent = (d.stretch >= 0 ? "+" : "") + d.stretch.toFixed(0) + "% from lowest note";
+  $("r-len").textContent = (d.L0 * 10 * (1 + d.e)).toFixed(1) + " mm"; $("r-stretch").textContent = (d.e >= 0 ? "+" : "") + Math.round(d.e * 100) + "% from resting length";
+  $("r-hz").textContent = Math.round(hzOf(state.midi)) + " Hz" + (d.floor ? " (can't go lower here)" : d.ceil ? " (can't reach)" : "");
   $("r-reg").textContent = d.voiced < 0.05 ? "–" : d.reg; $("r-regs").textContent = d.voiced < 0.05 ? "not voicing" : d.reg === "M1" ? "chest-like, thick folds" : "falsetto-like, thin folds";
   $("r-glot").textContent = d.glot;
   $("r-gap").textContent = `between arytenoids ${d.bodyGap.toFixed(1)} mm`;
-  $("r-cq").textContent = d.voiced < 0.05 ? "–" : d.cq.toFixed(2);
+  $("r-cq").textContent = d.voiced < 0.05 ? "–" : d.fullClose ? d.cq.toFixed(2) : "No full closure";
   for (const k of BAR_KEYS) { $("bar-" + k).style.width = Math.round(d.act[k] * 100) + "%"; $("barv-" + k).textContent = Math.round(d.act[k] * 100) + "%"; }
   pressGroup("[data-reg]", "reg", Math.abs(state.ta - 0.78) < 0.01 ? "m1" : Math.abs(state.ta - 0.2) < 0.01 ? "m2" : "");
   const preset = Object.keys(ADD_PRE).find((k) => Math.abs(ADD_PRE[k] - state.add) < 0.005) || "";
   pressGroup("[data-add]", "add", preset);
   $("slice-note").textContent = d.voiced < 0.05 ? "The arytenoids are apart for breathing, so the folds do not vibrate."
-    : `Vibrating thickness about ${d.thick.toFixed(1)} mm. The upper edge follows the lower edge by about ${Math.round(d.vpd)}°.`;
+    : `Vibrating thickness about ${d.thick.toFixed(1)} mm. The upper edge follows the lower edge by about ${Math.round(d.vpd)}°. ` +
+      (d.wb > 0.5 ? "Body and cover vibrate together." : d.wb > 0.25 ? "Part of the body joins the cover." : "Mostly the cover vibrates; the body stays put.") +
+      (d.fullClose ? "" : " The folds don't close fully.");
   drawPad();
+  drawTension(d);
   updateInfo();
   send(d);
 }
@@ -1178,8 +1499,8 @@ function resize() {
   renderer.setSize(r.width, r.height, false);
   camera.aspect = r.width / r.height; camera.zoom = Math.min(1, camera.aspect / 1.25); camera.updateProjectionMatrix();
 }
-new ResizeObserver(() => { resize(); if (lastD) { drawPad(); } }).observe(host);
-window.addEventListener("resize", () => { if (lastD) drawPad(); });
+new ResizeObserver(() => { resize(); if (lastD) { drawPad(); drawTension(lastD); } }).observe(host);
+window.addEventListener("resize", () => { if (lastD) { drawPad(); drawTension(lastD); } });
 
 const tmp = new THREE.Vector3();
 function frame(now) {
@@ -1208,7 +1529,7 @@ function frame(now) {
     base.opacity += (topOp - base.opacity) * 0.15; base.transparent = base.opacity < 0.99; base.depthWrite = base.opacity > 0.99;
   }
   drawSlice(d, theta);
-  renderer.render(scene, camera);
+  if (host.offsetParent !== null) renderer.render(scene, camera);
   // labels
   const r = host.getBoundingClientRect();
   for (const k in PARTS) {
@@ -1226,9 +1547,93 @@ function frame(now) {
   }
 }
 
+/* ============================================================
+   Phone layout: move the panels into tabs under the pinned model
+   ============================================================ */
+const MQ = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 1100px)");
+const PANES = { controls: ["p-pitch", "p-pad"], slice: ["p-readout", "p-slice", "p-tension"], muscles: ["p-bars"], parts: ["p-parts"], sound: ["p-sound"], display: ["layers"] };
+const homes = {};
+let curTab = "controls";
+function showTab(t) {
+  curTab = t;
+  document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+  document.querySelectorAll("#mpanes [data-pane]").forEach((el) => el.classList.toggle("on", el.dataset.pane === t));
+  drawPad(); if (lastD) drawTension(lastD);
+  const m = $("mobile"), top = m.getBoundingClientRect().top + window.scrollY - $("view3d").offsetHeight;
+  if (window.scrollY > top) window.scrollTo({ top, behavior: "instant" });
+}
+function setMobile(on) {
+  document.body.classList.toggle("mobile", on);
+  $("mobile").hidden = !on;
+  if (on) {
+    $("p-view").after($("mobile"));
+    for (const [tab, ids] of Object.entries(PANES)) for (const id of ids) {
+      const el = $(id);
+      if (!homes[id]) { const ph = document.createComment(id); el.before(ph); homes[id] = ph; }
+      el.dataset.pane = tab; $("mpanes").appendChild(el);
+    }
+    showTab(curTab);
+  } else {
+    for (const id in homes) { homes[id].replaceWith($(id)); $(id).classList.remove("on"); delete $(id).dataset.pane; delete homes[id]; }
+  }
+  if (typeof placeInfo === "function") placeInfo();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, on ? 1.5 : 2));
+  resize(); drawPad(); updateInfo();
+}
+document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+$("info").addEventListener("click", (e) => { if (e.target.closest(".close")) select(null); });
+$("mplay").addEventListener("click", () => setPlaying(!state.playing));
+$("mup").addEventListener("click", () => stepPitch(1)); $("mdown").addEventListener("click", () => stepPitch(-1));
+MQ.addEventListener("change", (e) => setMobile(e.matches));
+
+/* ============================================================
+   Desktop layouts: choose which panels show, and the model size
+   ============================================================ */
+const SHOW_IDS = ["p-view", "p-readout", "p-slice", "p-tension", "p-bars", "p-pad", "p-pitch", "p-sound", "p-parts"];
+const PRESETS = {
+  all: { show: SHOW_IDS, size: "l" },
+  pitch: { show: ["p-view", "p-readout", "p-tension", "p-slice"], size: "l" },
+  adduction: { show: ["p-view", "p-readout", "p-pad", "p-slice"], size: "l" },
+  register: { show: ["p-view", "p-pad", "p-tension", "p-slice"], size: "l" },
+  anatomy: { show: ["p-view", "p-parts", "p-bars"], size: "l" },
+};
+const SIZES = { s: 340, m: 430, l: 520 };
+const layout = { show: new Set(SHOW_IDS), size: "l" };
+try { const saved = JSON.parse(localStorage.getItem("larynx-layout") || "null"); if (saved) { layout.show = new Set(saved.show.filter((id) => SHOW_IDS.includes(id))); layout.size = saved.size in SIZES ? saved.size : "l"; } } catch (e) {}
+function placeInfo() {
+  // the part card floats over the model on phones and in focus layouts; otherwise it sits under the model
+  const inView = document.body.classList.contains("mobile") || document.body.classList.contains("focus");
+  if (inView && $("info").parentElement !== host) host.appendChild($("info"));
+  if (!inView && $("info").parentElement === host) $("p-view").appendChild($("info"));
+}
+function applyLayout() {
+  for (const id of SHOW_IDS) $(id).classList.toggle("off", !layout.show.has(id));
+  document.querySelectorAll("[data-show]").forEach((b) => b.setAttribute("aria-pressed", String(layout.show.has(b.dataset.show))));
+  document.querySelectorAll("[data-msize]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.msize === layout.size)));
+  const preset = Object.keys(PRESETS).find((k) => PRESETS[k].size === layout.size && PRESETS[k].show.length === layout.show.size && PRESETS[k].show.every((id) => layout.show.has(id))) || "";
+  document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === preset)));
+  host.style.setProperty("--view-h", SIZES[layout.size] + "px");
+  // one column when either side is empty, so the panels that are left use the full width
+  const leftOn = ["p-view", "p-readout", "p-slice", "p-tension", "p-bars"].some((id) => layout.show.has(id));
+  const rightOn = ["p-pad", "p-pitch", "p-sound", "p-parts"].some((id) => layout.show.has(id));
+  const focus = layout.show.has("p-view") && layout.show.size < SHOW_IDS.length;
+  document.body.classList.toggle("focus", focus);
+  document.querySelector(".main").classList.toggle("onecol", !focus && !(leftOn && rightOn));
+  placeInfo();
+  try { localStorage.setItem("larynx-layout", JSON.stringify({ show: [...layout.show], size: layout.size })); } catch (e) {}
+  requestAnimationFrame(() => { resize(); if (lastD) { drawPad(); drawTension(lastD); } });
+}
+document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => {
+  const id = b.dataset.show; if (layout.show.has(id)) layout.show.delete(id); else layout.show.add(id); applyLayout();
+}));
+document.querySelectorAll("[data-msize]").forEach((b) => b.addEventListener("click", () => { layout.size = b.dataset.msize; applyLayout(); }));
+document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => { const p = PRESETS[b.dataset.preset]; layout.show = new Set(p.show); layout.size = p.size; applyLayout(); }));
+
 setRangeForVoice();
 resize();
 changed();
+setMobile(MQ.matches);
+applyLayout();
 requestAnimationFrame(frame);
 window.__larynx = { state, derive, changed, select, setView, PARTS, aryPt, thyPt, ARY_PTS, soundParams, VOICE_SRC };
 </script>
