@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Larynx Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Same look as the Vowel Synth Lab: 3D view and analysis on the left, controls on the right; stacks on narrow screens. */
+:root {
+  --bg: #f3f4f6; --panel: #ffffff; --ink: #1b1f27; --muted: #5d6573; --line: #d9dce3; --accent: #1f6fb2;
+  --scope-bg: #0f141c; --scope-ink: #c9d3e0; --scope-grid: #233042;
+  --body: #c0392b; --lig: #f2c230; --cover: #e8955a; --contact: #3ecf8e;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #11151c; --panel: #181e27; --ink: #e6eaf0; --muted: #97a1b0; --line: #2a3340; --accent: #5aa9ef; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--muted); margin: 0; font-size: 14px; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 14px; align-items: start; }
+@media (max-width: 980px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.panel h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; }
+.left { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.right { display: flex; flex-direction: column; gap: 14px; }
+
+/* 3D view */
+.view3d { position: relative; height: 520px; background: var(--scope-bg); border-radius: 8px; overflow: hidden; touch-action: none; }
+@media (max-width: 700px) { .view3d { height: 380px; } }
+.view3d canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.labels { position: absolute; inset: 0; pointer-events: none; }
+.lbl { position: absolute; transform: translate(-50%, -130%); white-space: nowrap; font-size: 12px; padding: 2px 7px; border-radius: 6px;
+  background: rgba(15, 20, 28, 0.78); color: #e6eaf0; border: 1px solid rgba(255,255,255,0.18); }
+.lbl.sel { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; font-size: 13px; z-index: 2; }
+.lbl::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 1px; height: 6px; background: rgba(255,255,255,0.5); }
+.viewbar { position: absolute; left: 8px; top: 8px; display: flex; gap: 4px; flex-wrap: wrap; }
+.viewbar button { background: rgba(24,30,39,0.85); color: #e6eaf0; border-color: #2a3340; font-size: 13px; padding: 4px 9px; }
+.viewbar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+.hint3d { position: absolute; right: 10px; bottom: 8px; font-size: 12px; color: #8b97a8; }
+.layers { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 13.5px; }
+.layers input[type="range"] { width: 120px; }
+
+.info { border-left: 4px solid var(--accent); padding: 4px 0 4px 12px; min-height: 64px; }
+.info h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.info .grp { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.info p { margin: 4px 0 0; }
+.info .now { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+
+.readout { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .readout { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile .k { font-size: 12px; color: var(--muted); }
+.tile .v { font-family: var(--font-mono); font-size: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .s { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+
+.lower { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 760px) { .lower { grid-template-columns: minmax(0, 1fr); } }
+.scopewrap { background: var(--scope-bg); border-radius: 8px; padding: 6px; }
+canvas.c2d { display: block; width: 100%; }
+#slice { height: 230px; }
+.bars { display: flex; flex-direction: column; gap: 7px; }
+.bar { display: grid; grid-template-columns: 44px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
+.bar b { font-weight: 600; cursor: pointer; }
+.bar .track { height: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.bar .fill { height: 100%; width: 0; border-radius: 6px; transition: width 0.12s; }
+.bar span:last-child { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: right; }
+
+/* controls */
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field .lab { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.field .lab output { font-family: var(--font-mono); color: var(--ink); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+button, select { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 11px; cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+#play { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: 8px 18px; font-size: 15px; }
+#play.on { background: #c0392b; border-color: #c0392b; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.vowels button { font-family: var(--font-mono); min-width: 44px; font-size: 16px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 0; }
+.check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+#pad { height: 250px; touch-action: none; cursor: crosshair; border-radius: 8px; }
+.pitchrow { display: grid; grid-template-columns: 40px 1fr 40px; gap: 8px; align-items: center; }
+.pitchrow button { padding: 4px 0; font-size: 18px; }
+.bignote { font-family: var(--font-mono); font-size: 22px; }
+.parts { display: flex; flex-direction: column; gap: 8px; }
+.parts .grp { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.parts .row button { font-size: 13px; padding: 4px 9px; }
+.keys { font-size: 12.5px; color: var(--muted); }
+.keys kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); color: var(--ink); }
+html, button, input, select, label { touch-action: manipulation; }
+#status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Larynx Lab</h1>
+    <p class="sub">Cartilages, muscles, and how they move for pitch, register, and adduction. Chadley Ballantyne, Stetson University</p>
+  </header>
+
+  <div class="main">
+    <div class="left">
+      <section class="panel" aria-label="3D larynx">
+        <div class="view3d" id="view3d">
+          <div class="labels" id="labels"></div>
+          <div class="viewbar" role="group" aria-label="View">
+            <button type="button" data-view="front" aria-pressed="false">Front</button>
+            <button type="button" data-view="side" aria-pressed="false">Side</button>
+            <button type="button" data-view="back" aria-pressed="false">Back</button>
+            <button type="button" data-view="above" aria-pressed="false">From above</button>
+            <button type="button" data-view="three" aria-pressed="true">3/4</button>
+          </div>
+          <div class="hint3d">Drag to turn, scroll or pinch to zoom, tap a part to name it</div>
+        </div>
+        <div class="layers">
+          <label class="check"><input type="checkbox" id="lyr-hyoid" checked> Hyoid</label>
+          <label class="check"><input type="checkbox" id="lyr-epi" checked> Epiglottis</label>
+          <label class="check"><input type="checkbox" id="lyr-mus" checked> Muscles</label>
+          <label class="check"><input type="checkbox" id="lyr-lbl"> All labels</label>
+          <label class="check"><input type="checkbox" id="lyr-vib" checked> Show vibration (slowed)</label>
+          <label class="check">Thyroid see-through <input type="range" id="thy-op" min="0" max="100" value="45" aria-label="Thyroid see-through"></label>
+        </div>
+        <div class="info" id="info">
+          <div class="grp">Tap a part</div>
+          <h3>Nothing selected</h3>
+          <p class="note">Tap any part of the model, or pick one from the Parts list, to see its name and what it does.</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Readout">
+        <div class="readout">
+          <div class="tile"><span class="k">Pitch</span><span class="v" id="r-note">G3</span><span class="s" id="r-hz">196 Hz</span></div>
+          <div class="tile"><span class="k">CT tilt</span><span class="v" id="r-tilt">0°</span><span class="s">thyroid on cricoid</span></div>
+          <div class="tile"><span class="k">Fold length</span><span class="v" id="r-len">16 mm</span><span class="s" id="r-stretch">+0%</span></div>
+          <div class="tile"><span class="k">Register</span><span class="v" id="r-reg">M1</span><span class="s" id="r-regs">chest-like</span></div>
+          <div class="tile"><span class="k">Glottis</span><span class="v" id="r-glot">Closed</span><span class="s" id="r-gap">gap 0 mm</span></div>
+          <div class="tile"><span class="k">Contact</span><span class="v" id="r-cq">0.40</span><span class="s">of each cycle</span></div>
+        </div>
+      </section>
+
+      <div class="lower">
+        <section class="panel" aria-label="Fold slice">
+          <h2>Fold slice, front view (coronal)</h2>
+          <div class="scopewrap"><canvas class="c2d" id="slice"></canvas></div>
+          <p class="note" id="slice-note">Lower edge leads, upper edge follows.</p>
+        </section>
+        <section class="panel" aria-label="Muscle activity">
+          <h2>Muscle activity</h2>
+          <div class="bars" id="bars"></div>
+          <p class="note">Rough activity levels that drive the model, not measurements. Tap a name to find it on the model.</p>
+        </section>
+      </div>
+    </div>
+
+    <div class="right">
+      <section class="panel" aria-label="Sound">
+        <div class="row">
+          <button type="button" id="play">Play</button>
+          <div class="seg" role="group" aria-label="Voice">
+            <button type="button" data-voice="low" aria-pressed="true">Low voice</button>
+            <button type="button" data-voice="treble" aria-pressed="false">Treble</button>
+          </div>
+        </div>
+        <div class="row vowels" role="group" aria-label="Vowel">
+          <button type="button" data-vowel="i">i</button>
+          <button type="button" data-vowel="e">e</button>
+          <button type="button" data-vowel="a" aria-pressed="true">a</button>
+          <button type="button" data-vowel="o">o</button>
+          <button type="button" data-vowel="u">u</button>
+        </div>
+        <div class="field">
+          <div class="lab"><label for="vol">Volume</label><output id="vol-out">60%</output></div>
+          <input type="range" id="vol" min="0" max="100" value="60">
+        </div>
+        <p class="note">Sound: the closure pulse from the Vowel Synth Lab, ringing through five resonances. Firmer closure and more TA make a sharper, stronger pulse; a gap at the back adds breath noise.</p>
+        <div id="status"></div>
+      </section>
+
+      <section class="panel" aria-label="Pitch">
+        <h2>Pitch (CT)</h2>
+        <div class="pitchrow">
+          <button type="button" id="pdown" aria-label="Pitch down">−</button>
+          <input type="range" id="pitch" min="43" max="67" step="1" value="55" aria-label="Pitch">
+          <button type="button" id="pup" aria-label="Pitch up">+</button>
+        </div>
+        <div class="row"><span class="bignote" id="pnote">G3</span><span class="note" id="prange"></span></div>
+        <p class="note">Higher pitch: the CT tilts the thyroid and cricoid toward each other at the front, so the folds get longer, thinner, and stiffer.</p>
+      </section>
+
+      <section class="panel" aria-label="Adduction and register">
+        <h2>Adduction and register (Herbst and Švec)</h2>
+        <div class="scopewrap"><canvas class="c2d" id="pad"></canvas></div>
+        <div class="row">
+          <span class="note">Register</span>
+          <div class="seg" role="group" aria-label="Register">
+            <button type="button" data-reg="m2">M2</button>
+            <button type="button" data-reg="m1">M1</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="note">Closure</span>
+          <div class="seg" role="group" aria-label="Closure">
+            <button type="button" data-add="breathe">Breathe</button>
+            <button type="button" data-add="breathy">Breathy</button>
+            <button type="button" data-add="balanced">Balanced</button>
+            <button type="button" data-add="pressed">Pressed</button>
+          </div>
+        </div>
+        <p class="note">Left to right: membranous medialization by TA, so thin M2-like folds on the left and thick M1-like folds on the right. Bottom to top: cartilaginous adduction. PCA opens the arytenoids at the bottom; LCA and IA close them toward the top. Drag the dot.</p>
+      </section>
+
+      <section class="panel" aria-label="Parts">
+        <h2>Parts</h2>
+        <div class="parts" id="parts"></div>
+        <p class="keys"><kbd>Space</kbd> play or stop, <kbd>↑</kbd> <kbd>↓</kbd> pitch, <kbd>1</kbd> M2, <kbd>2</kbd> M1</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
+
+/* ============================================================
+   Units are millimeters. +y up, +z toward the front of the neck,
+   x is side to side. The vocal folds sit near y = 0.
+   Shapes are simplified from standard anatomy (adult male size);
+   they are for teaching, not measurement.
+   ============================================================ */
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+/* ---------------- state ---------------- */
+const state = {
+  voice: "low", midi: 55, vowel: "a", vol: 0.6, playing: false,
+  ta: 0.72,      // pad x: membranous medialization (TA), 0 = M2-like, 1 = M1-like
+  add: 0.66,     // pad y: cartilaginous adduction, 0 = open for breathing, 1 = pressed
+  selected: null, vib: true, allLabels: false
+};
+const RANGE = { low: [43, 67], treble: [55, 81] };   // G2-G4, G3-A5
+const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+const hzOf = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const noteName = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+
+/* ---------------- derived physiology (simple rules, stated in the README) ---------------- */
+function derive() {
+  const [lo, hi] = RANGE[state.voice];
+  const p = clamp((state.midi - lo) / (hi - lo));
+  const x = state.ta, y = state.add;
+  const d = {};
+  d.p = p;
+  d.voiced = smooth(0.2, 0.3, y);                         // below about y 0.25 the folds are too far apart to vibrate
+  d.chink = clamp((0.6 - y) / 0.35);                       // gap between the arytenoids (posterior chink)
+  d.tilt = 16 * Math.pow(p, 0.9) * (1 - 0.25 * x);         // CT tilt in degrees; TA takes part of the work in M1
+  d.act = {
+    ct: clamp(0.08 + 0.9 * p * (1 - 0.3 * x)),
+    ta: x,
+    lca: clamp(1.15 * y - 0.12),
+    ia: clamp((y - 0.22) / 0.7),
+    pca: clamp((0.38 - y) / 0.38)
+  };
+  // vocal process half-gap target (mm from midline)
+  d.vpGap = y < 0.25 ? lerp(7, 2.2, y / 0.25) : y < 0.6 ? lerp(2.2, 0.15, (y - 0.25) / 0.35) : lerp(0.15, 0, (y - 0.6) / 0.4);
+  d.glide = 1.3 * smooth(0.2, 0.8, y);                     // IA slides the arytenoids together
+  d.taPull = 0.9 * x;                                      // TA pulls the arytenoids forward (shortens the fold)
+  d.bulge = 0.9 * x;                                       // TA medializes the membranous fold
+  d.thick = (1.4 + 1.8 * x) * (1 - 0.35 * p);              // vibrating thickness, mm
+  d.vpd = (14 + 56 * x) * (1 - 0.55 * p);                  // vertical phase difference, degrees
+  d.cq = d.voiced * clamp(0.18 + 0.28 * x + 0.16 * clamp((y - 0.5) / 0.5) - 0.12 * d.chink, 0.05, 0.7);
+  d.amp = d.voiced * (0.7 + 0.35 * (1 - x)) * (1 - 0.3 * p); // vibration amplitude, mm
+  d.reg = x >= 0.5 ? "M1" : "M2";
+  d.glot = y < 0.25 ? "Open" : y < 0.5 ? "Breathy" : y < 0.86 ? "Closed" : "Pressed";
+  // sound
+  d.sigmaMs = 0.34 - 0.18 * x - 0.1 * clamp((y - 0.3) / 0.7);   // closure pulse width (ms): narrower = brighter
+  d.pulse = d.voiced * (0.45 + 0.3 * x + 0.35 * clamp((y - 0.3) / 0.7));
+  d.openDamp = 0.35 + 1.0 * d.chink + 0.4 * (1 - x);
+  d.noise = d.chink * 0.9 * d.voiced + (1 - d.voiced) * 0.25;
+  return d;
+}
+
+/* ============================================================
+   3D scene
+   ============================================================ */
+const host = $("view3d");
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+host.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f141c);
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 2000);
+const TARGET = new THREE.Vector3(0, 4, -1);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(TARGET);
+controls.enableDamping = true;
+controls.minDistance = 40; controls.maxDistance = 320;
+
+scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x3a2a2a, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(60, 90, 120); scene.add(key);
+const rim = new THREE.DirectionalLight(0xbcd2ff, 0.7); rim.position.set(-80, 40, -100); scene.add(rim);
+
+/* geometry helper: a thin shell from a parametric outer surface, with crisp edges */
+function shellGeometry(nu, nv, f, thick, closedU = false) {
+  const P = [], N = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
+  const e = 1e-3;
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const u = i / nu, v = j / nv;
+    const p = new THREE.Vector3(...f(u, v));
+    a.set(...f(Math.min(1, u + e), v)); b.set(...f(Math.max(0, u - e), v));
+    c.set(...f(u, Math.min(1, v + e))); d.set(...f(u, Math.max(0, v - e)));
+    const du = a.sub(b), dv = c.sub(d);
+    const n = new THREE.Vector3().crossVectors(du, dv).normalize();
+    P.push(p); N.push(n);
+  }
+  const idx = (i, j) => j * (nu + 1) + i;
+  const pos = [], ind = [];
+  const addPatch = (pts, w, h, flip) => {       // pts: array of rows (h+1) x (w+1)
+    const base = pos.length / 3;
+    for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) { const p = pts[j][i]; pos.push(p.x, p.y, p.z); }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const q = base + j * (w + 1) + i, r = q + 1, s = q + w + 1, t = s + 1;
+      if (flip) ind.push(q, s, r, r, s, t); else ind.push(q, r, s, r, t, s);
+    }
+  };
+  const outer = [], inner = [];
+  for (let j = 0; j <= nv; j++) {
+    const ro = [], ri = [];
+    for (let i = 0; i <= nu; i++) { const p = P[idx(i, j)], n = N[idx(i, j)]; ro.push(p); ri.push(p.clone().addScaledVector(n, -thick)); }
+    outer.push(ro); inner.push(ri);
+  }
+  addPatch(outer, nu, nv, false);
+  addPatch(inner, nu, nv, true);
+  // edges
+  const edgeRow = (j) => [outer[j], inner[j]];
+  addPatch(edgeRow(0), nu, 1, false);
+  addPatch(edgeRow(nv), nu, 1, true);
+  if (!closedU) {
+    const colO = (i) => outer.map((r) => r[i]), colI = (i) => inner.map((r) => r[i]);
+    addPatch([colO(0), colI(0)], nv, 1, true);
+    addPatch([colO(nu), colI(nu)], nv, 1, false);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(ind);
+  g.computeVertexNormals();
+  return g;
+}
+
+const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.0, side: THREE.DoubleSide, ...opts });
+const CART = 0xd6e2ea, BONE = 0xe9dcbc;
+
+/* ---------- cricoid: a signet ring, low in front, tall at the back ---------- */
+const CRIC = { rx: 11.5, rz: 12.5, zc: -1, yb: -22 };
+const cricH = (th) => 6 + 17 * Math.pow((1 - Math.cos(th)) / 2, 2.5);
+const cricOuter = (th, y) => [CRIC.rx * Math.sin(th), y, CRIC.zc + CRIC.rz * Math.cos(th)];
+const cricoidMat = mat(CART);
+const cricoid = new THREE.Mesh(
+  shellGeometry(96, 10, (u, v) => { const th = u * Math.PI * 2; return cricOuter(th, CRIC.yb + v * cricH(th)); }, 2.6, true),
+  cricoidMat);
+scene.add(cricoid);
+
+/* trachea rings for orientation (not labeled) */
+const trMat = mat(0x8fa0ad, { transparent: true, opacity: 0.18, depthWrite: false });
+for (let k = 0; k < 2; k++) {
+  const t = new THREE.Mesh(new THREE.TorusGeometry(11.2, 1.2, 8, 48), trMat);
+  t.rotation.x = Math.PI / 2; t.position.set(0, -26.5 - k * 5.5, -1); t.scale.set(1, 1.08, 1); scene.add(t);
+}
+
+/* ---------- thyroid: two laminae meeting at the front angle; tilts on the cricothyroid joints ---------- */
+const PIVOT = new THREE.Vector3(0, -15, -6);            // line through the two cricothyroid joints
+const thyTop = (U) => 17 - 7 * Math.exp(-Math.pow(U / 0.09, 2)) - 2 * Math.abs(U);
+const thyBot = (U) => -11 - 1.6 * Math.sin(Math.PI * Math.abs(U));
+const TW = 21, TD = 25;   // half width and front-to-back depth of the thyroid (mm)
+const thyOuter = (U, y) => [TW * U, y, 13.5 - TD * (Math.sqrt(U * U + 0.003) - Math.sqrt(0.003))];
+const thyGroup = new THREE.Group(); thyGroup.position.copy(PIVOT); scene.add(thyGroup);
+const thyroidMat = mat(CART, { transparent: true, opacity: 0.55, depthWrite: false });
+const thyroid = new THREE.Mesh(
+  shellGeometry(80, 18, (u, v) => { const U = 2 * u - 1; return thyOuter(U, lerp(thyBot(U), thyTop(U), v)); }, 2.0),
+  thyroidMat);
+thyroid.position.copy(PIVOT).negate(); thyroid.renderOrder = 5;
+thyGroup.add(thyroid);
+const hornMeshes = [];
+for (const s of [-1, 1]) {
+  const sup = new THREE.CatmullRomCurve3([new THREE.Vector3(20.4 * s, 14.5, -10.8), new THREE.Vector3(20.2 * s, 21, -12), new THREE.Vector3(19 * s, 27, -13.5)]);
+  const inf = new THREE.CatmullRomCurve3([new THREE.Vector3(20.4 * s, -11.8, -10.8), new THREE.Vector3(16.5 * s, -14, -8), new THREE.Vector3(12.3 * s, -15, -6)]);
+  for (const [c, r] of [[sup, 1.4], [inf, 1.8]]) {
+    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 16, r, 10, false), thyroidMat);
+    m.position.copy(PIVOT).negate(); m.renderOrder = 5; thyGroup.add(m); hornMeshes.push(m);
+  }
+}
+const thyPt = (x, y, z) => thyGroup.localToWorld(new THREE.Vector3(x, y, z).sub(PIVOT));
+
+/* ---------- epiglottis: rides with the thyroid (attached inside its angle) ---------- */
+const epiMat = mat(0xe6d8a8, { transparent: true, opacity: 1 });
+const epiW = (v) => 1.2 + 8 * Math.pow(Math.sin(Math.PI * v), 0.6) * Math.min(1, v * 3);
+const epiglottis = new THREE.Mesh(
+  shellGeometry(24, 30, (u, v) => { const U = 2 * u - 1; return [U * epiW(v), 6 + 28 * v, 10.6 - 4 * v - 9 * v * v + 2.5 * U * U]; }, 1.2),
+  epiMat);
+epiglottis.position.copy(PIVOT).negate(); thyGroup.add(epiglottis);
+
+/* ---------- hyoid (bone) ---------- */
+const hyoidMat = mat(BONE);
+const hyCurve = new THREE.CatmullRomCurve3([[-21, 30, -13], [-19, 31, -3], [-13, 32, 8], [0, 32.5, 13.5], [13, 32, 8], [19, 31, -3], [21, 30, -13]].map((p) => new THREE.Vector3(...p)));
+const hyoid = new THREE.Mesh(new THREE.TubeGeometry(hyCurve, 64, 2.1, 12, false), hyoidMat);
+scene.add(hyoid);
+
+/* ---------- arytenoids: rock and glide on the cricoid's upper back rim ---------- */
+const ARY_BASE = new THREE.Vector3(5.8, -1.6, -10.5);
+const ARY_PTS = { vp: [-2.0, 1.5, 6.0], mp: [5.0, 0.3, -1.5], apex: [-1.5, 13, -3.5] };
+const aryLocal = [[-2.0, 1.5, 6.0], [5.0, 0.3, -1.5], [-2.5, 0, -3.0], [2.0, 0, -3.5], [0.5, 0, 2.5], [-1.5, 13, -3.5], [-0.5, 6, 1.5], [-2.8, 6, -2.0], [2.2, 5, -2.5], [1.0, 1.5, 3.0]];
+const arytenoidMat = mat(CART);
+const aryGroups = {};
+for (const s of [-1, 1]) {
+  const g = new THREE.Group(); scene.add(g);
+  const pts = aryLocal.map(([x, y, z]) => new THREE.Vector3(x * s, y, z));
+  const m = new THREE.Mesh(new ConvexGeometry(pts), arytenoidMat);
+  g.add(m);
+  aryGroups[s] = { group: g, mesh: m };
+}
+// local point on side s (local x given for the +x side, medial is -x)
+const aryPt = (s, [x, y, z]) => aryGroups[s].group.localToWorld(new THREE.Vector3(x * s, y, z));
+function placeArytenoids(d) {
+  for (const s of [-1, 1]) {
+    const g = aryGroups[s].group;
+    // find the rotation that puts the vocal process tip at the target half-gap
+    const target = d.vpGap - (ARY_BASE.x - d.glide);
+    let lo = -0.9, hi = 0.7;
+    for (let k = 0; k < 40; k++) {
+      const r = (lo + hi) / 2;
+      const xx = ARY_PTS.vp[0] * Math.cos(r) - ARY_PTS.vp[2] * Math.sin(r);
+      if (xx > target) lo = r; else hi = r;
+    }
+    const rho = (lo + hi) / 2;
+    g.position.set(s * (ARY_BASE.x - d.glide), ARY_BASE.y, ARY_BASE.z + d.taPull);
+    g.rotation.set(0, -s * rho, 0);
+    g.updateMatrixWorld(true);
+    d["rho" + s] = rho;
+  }
+}
+
+/* ---------- joints ---------- */
+const jointMat = mat(0x5aa9ef, { emissive: 0x0d2a44 });
+const ctJoints = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.7, 16, 12), jointMat); m.position.set(12.3 * s, -15, -6); scene.add(m); return m; });
+const caJointMat = mat(0x5aa9ef, { emissive: 0x0d2a44 });
+const caJoints = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), caJointMat); m.position.set(0, -0.3, -0.8); aryGroups[s].group.add(m); return m; });
+
+/* ---------- vocal folds (rebuilt every frame) ---------- */
+const NS = 28, RING = 5;
+const foldMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
+const folds = {};
+const COL = [new THREE.Color(0xf2c230), new THREE.Color(0xe8955a), new THREE.Color(0xb03a2e), new THREE.Color(0xb03a2e), new THREE.Color(0xe8955a)];
+for (const s of [-1, 1]) {
+  const g = new THREE.BufferGeometry();
+  const pos = new Float32Array((NS + 1) * RING * 3 + 2 * 3), col = new Float32Array(pos.length);
+  const ind = [];
+  for (let i = 0; i < NS; i++) for (let r = 0; r < RING; r++) {
+    const a = i * RING + r, b = i * RING + (r + 1) % RING, c = a + RING, e = b + RING;
+    ind.push(a, b, c, b, e, c);
+  }
+  const capF = (NS + 1) * RING, capB = capF + 1;
+  for (let r = 0; r < RING; r++) { ind.push(capF, (r + 1) % RING, r); ind.push(capB, NS * RING + r, NS * RING + (r + 1) % RING); }
+  for (let i = 0; i <= NS; i++) for (let r = 0; r < RING; r++) { const k = (i * RING + r) * 3; col[k] = COL[r].r; col[k + 1] = COL[r].g; col[k + 2] = COL[r].b; }
+  col.set([0.9, 0.58, 0.35, 0.9, 0.58, 0.35], capF * 3);
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setIndex(ind);
+  const m = new THREE.Mesh(g, foldMat); m.renderOrder = 1; scene.add(m);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(new Float32Array((NS + 1) * 3), 3));
+  const line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xf2c230 })); scene.add(line);
+  folds[s] = { mesh: m, geo: g, line };
+}
+// thyroid inner half-width at a given z (rest position), so the folds stay inside the cartilage
+const thyInnerHalf = (z) => clamp(TW * (11.3 - z) / TD, 0.6, 10);
+let commissure = new THREE.Vector3(), vpW = { 1: new THREE.Vector3(), "-1": new THREE.Vector3() };
+function medialOffset(s01, theta, phaseShift, d) {
+  // displacement of the medial edge (mm, + is lateral/open) at a point along the fold
+  if (!state.vib || d.amp <= 0) return 0;
+  const shape = Math.pow(Math.sin(Math.PI * clamp(s01 * 1.08)), 0.7);
+  const c = Math.sin(Math.PI * (d.cq - 0.5));
+  return shape * d.amp * (Math.sin(theta - phaseShift) - c);
+}
+function buildFolds(d, theta) {
+  commissure = thyPt(0, 0, 11.2);
+  for (const s of [-1, 1]) {
+    const VP = aryPt(s, ARY_PTS.vp); vpW[s] = VP;
+    const { geo, line } = folds[s];
+    const pos = geo.attributes.position.array, lp = line.geometry.attributes.position.array;
+    const vpd = d.vpd * Math.PI / 180;
+    for (let i = 0; i <= NS; i++) {
+      const t = i / NS;
+      const L = new THREE.Vector3().lerpVectors(commissure, VP, t);
+      const rest = Math.abs(L.x) - d.bulge * Math.pow(Math.sin(Math.PI * t), 0.8) * (t < 0.95 ? 1 : 0);
+      const xu = Math.max(0.03, rest + medialOffset(t, theta, vpd, d));
+      const xl = Math.max(0.03, rest + medialOffset(t, theta, 0, d));
+      const lat = Math.max(Math.max(xu, xl) + 0.8, Math.min(7, thyInnerHalf(L.z)));
+      const T = d.thick;
+      const ring = [[xu, 0], [xl, -T], [lat, -T - 3.5], [lat, 1.0], [(xu + lat) / 2, 0.7]];
+      for (let r = 0; r < RING; r++) {
+        const k = (i * RING + r) * 3;
+        pos[k] = s * ring[r][0]; pos[k + 1] = L.y + ring[r][1]; pos[k + 2] = L.z;
+      }
+      lp[i * 3] = s * xu; lp[i * 3 + 1] = L.y + 0.05; lp[i * 3 + 2] = L.z;
+    }
+    // caps
+    const capF = (NS + 1) * RING;
+    let cx = 0, cy = 0, cz = 0, bx = 0, by = 0, bz = 0;
+    for (let r = 0; r < RING; r++) { cx += pos[r * 3]; cy += pos[r * 3 + 1]; cz += pos[r * 3 + 2]; const k = (NS * RING + r) * 3; bx += pos[k]; by += pos[k + 1]; bz += pos[k + 2]; }
+    pos.set([cx / RING, cy / RING, cz / RING, bx / RING, by / RING, bz / RING], capF * 3);
+    geo.attributes.position.needsUpdate = true; line.geometry.attributes.position.needsUpdate = true;
+    geo.computeVertexNormals(); geo.computeBoundingSphere(); line.geometry.computeBoundingSphere();
+  }
+}
+
+/* glottis region markers (shown when "Membranous and cartilaginous glottis" is selected) */
+const memLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x3ecf8e }));
+const carLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x5aa9ef }));
+memLine.visible = carLine.visible = false; scene.add(memLine, carLine);
+
+/* ---------- muscles: bundles of fibers between attachment points ---------- */
+const MUS = {
+  ct: { color: 0xd0473b, r: 1.15 },
+  ta: { color: 0x9e2a2a, r: 1.2 },
+  lca: { color: 0xe0773a, r: 1.15 },
+  ia: { color: 0xc4567f, r: 1.1 },
+  pca: { color: 0x9a4bb0, r: 1.5 }
+};
+for (const k in MUS) MUS[k].mat = mat(MUS[k].color, { emissive: 0x000000 });
+const fiberGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false);
+const fibers = [];
+const musGroup = new THREE.Group(); scene.add(musGroup);
+function fiber(key, a, b, rs = 1) {
+  const m = new THREE.Mesh(fiberGeo, MUS[key].mat); m.userData.part = key; musGroup.add(m);
+  fibers.push({ key, a, b, rs, m });
+}
+const cric = (th, dy = 0, out = 0.6) => () => { const [x, , z] = cricOuter(th, 0); const k = 1 + out / CRIC.rx; return new THREE.Vector3(x * k, CRIC.yb + cricH(th) + dy, CRIC.zc + (z - CRIC.zc) * k); };
+const cricBack = (x, y) => () => new THREE.Vector3(x, y, CRIC.zc - CRIC.rz * Math.sqrt(1 - Math.pow(x / CRIC.rx, 2)) - 0.6);
+for (const s of [-1, 1]) {
+  // CT: front of the cricoid arch up and back to the lower border of the thyroid
+  [[0.18, 0.16], [0.34, 0.3], [0.5, 0.44], [0.68, 0.58], [0.86, 0.71], [1.02, 0.82], [1.16, 0.92]].forEach(([th, U]) => {
+    const t = s * th;
+    fiber("ct", cric(t, -3, 0.8), () => thyPt(...(() => { const p = thyOuter(s * U, thyBot(s * U) + 0.8); return [p[0] * 1.02, p[1], p[2] + 0.6]; })()));
+  });
+  // TA: inside the thyroid angle back to the vocal process and side of the arytenoid (lateral to and below the fold)
+  [[-1.2, 0.2, 4.6, -1.5], [0.6, 0.6, 2.4, -2.6], [2.4, 0.4, 0.2, -3.6]].forEach(([ax, ay, az, y0]) => {
+    const xo = 1.2 + 0.7 * (y0 + 4);
+    fiber("ta", () => thyPt(s * xo, y0, 11.0 - xo * TD / TW), () => aryPt(s, [ax, ay - 0.6, az]));
+  });
+  // LCA: upper side rim of the cricoid to the muscular process
+  [1.15, 1.4, 1.65].forEach((th) => fiber("lca", cric(s * th, -0.5, 0.2), () => aryPt(s, [4.6, 0.2, -1.4])));
+  // PCA: back of the cricoid lamina to the muscular process
+  [[2.2, -16], [4.2, -10], [6.8, -14], [8.4, -8]].forEach(([x, y]) => fiber("pca", cricBack(s * x, y), () => aryPt(s, [4.8, 0.0, -2.2]), 1));
+}
+// IA: transverse fibers between the arytenoids, and oblique fibers crossing in an X
+[3.5, 6.5, 9].forEach((y) => fiber("ia", () => aryPt(1, [-2.0, y, -3.5 + y * 0.02]), () => aryPt(-1, [-2.0, y, -3.5 + y * 0.02])));
+fiber("ia", () => aryPt(1, [2.0, 1.2, -4.0]), () => aryPt(-1, [-1.3, 11.5, -4.2]), 0.8);
+fiber("ia", () => aryPt(-1, [2.0, 1.2, -4.0]), () => aryPt(1, [-1.3, 11.5, -4.2]), 0.8);
+const UP = new THREE.Vector3(0, 1, 0);
+function placeFibers(d) {
+  for (const f of fibers) {
+    const a = f.a(), b = f.b();
+    const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
+    const act = d.act[f.key];
+    const r = MUS[f.key].r * f.rs * (0.7 + 0.55 * act);
+    f.m.position.copy(a).addScaledVector(dir, 0.5);
+    f.m.quaternion.setFromUnitVectors(UP, dir.normalize());
+    f.m.scale.set(r, len, r);
+  }
+}
+
+/* ============================================================
+   Parts: names, notes, what each is doing now
+   ============================================================ */
+const PARTS = {
+  hyoid: { name: "Hyoid", grp: "Bone", meshes: [hyoid], anchor: () => new THREE.Vector3(0, 35, 13.5),
+    note: "U-shaped, above the larynx. The larynx hangs from it, and it connects to the tongue." },
+  thyroid: { name: "Thyroid cartilage", grp: "Cartilage", meshes: [thyroid, ...hornMeshes], anchor: () => thyPt(0, 16, 13.5),
+    note: "Largest cartilage, shield-shaped and open at the back. The vocal folds attach inside the front angle. It pivots on the cricoid.",
+    now: (d) => `Tilted ${d.tilt.toFixed(1)}° on the cricoid` },
+  cricoid: { name: "Cricoid cartilage", grp: "Cartilage", meshes: [cricoid], anchor: () => new THREE.Vector3(0, -17, 12.5),
+    note: "A complete ring, low in front and tall at the back, sitting on top of the trachea. The arytenoids sit on its upper back rim." },
+  arytenoids: { name: "Arytenoid cartilages", grp: "Cartilage", meshes: [aryGroups[1].mesh, aryGroups[-1].mesh], anchor: () => aryPt(1, ARY_PTS.apex),
+    note: "A pair of small pyramids. The vocal process points forward, and the fold attaches there. The muscular process points out to the side and back, where the opening and closing muscles pull. They rock and glide to open and close the folds.",
+    now: (d) => `Vocal processes ${(vpW[1].x - vpW[-1].x).toFixed(1)} mm apart` },
+  epiglottis: { name: "Epiglottis", grp: "Cartilage", meshes: [epiglottis], anchor: () => thyPt(0, 33, 0),
+    note: "Leaf-shaped and flexible. It folds over the airway when you swallow. Its edges help form the epilarynx collar just above the folds." },
+  ct: { name: "CT (cricothyroid)", grp: "Muscle", mus: true, anchor: () => fibers.find((f) => f.key === "ct").m.position.clone(),
+    note: "On the outside front. It tilts the thyroid and cricoid toward each other, which lengthens, thins, and stiffens the folds. Main pitch raiser, leading in M2." },
+  ta: { name: "TA (thyroarytenoid)", grp: "Muscle", mus: true, anchor: () => fibers.filter((f) => f.key === "ta")[1].m.position.clone(),
+    note: "Runs from inside the thyroid angle to the vocal process and forms the body of the fold. It shortens and thickens the folds and deepens contact, leading in M1. The inner part is called vocalis." },
+  lca: { name: "LCA (lateral cricoarytenoid)", grp: "Muscle", mus: true, anchor: () => fibers.filter((f) => f.key === "lca")[1].m.position.clone(),
+    note: "Rotates the arytenoids so the vocal processes swing in, closing the front (membranous) part of the glottis." },
+  ia: { name: "IA (interarytenoid)", grp: "Muscle", mus: true, anchor: () => fibers.filter((f) => f.key === "ia")[1].m.position.clone(),
+    note: "Slides the arytenoids together, closing the gap at the back." },
+  pca: { name: "PCA (posterior cricoarytenoid)", grp: "Muscle", mus: true, anchor: () => fibers.filter((f) => f.key === "pca")[1].m.position.clone(),
+    note: "On the back of the cricoid. It rotates the vocal processes out and is the only muscle that opens the folds." },
+  folds: { name: "Vocal folds", grp: "Other structures", meshes: [folds[1].mesh, folds[-1].mesh], anchor: () => new THREE.Vector3().lerpVectors(commissure, vpW[1], 0.7).add(new THREE.Vector3(4.5, -1, 0)),
+    note: "Layered: the cover on the outside (orange), the vocal ligament (yellow), and the TA as the body (red). The front ends meet inside the thyroid angle; the back ends attach to the vocal processes.",
+    now: (d) => `Vibrating thickness about ${d.thick.toFixed(1)} mm` },
+  ligament: { name: "Vocal ligament", grp: "Other structures", lines: [folds[1].line, folds[-1].line], anchor: () => new THREE.Vector3().lerpVectors(commissure, vpW[-1], 0.25).add(new THREE.Vector3(-1, 0, 0)),
+    note: "The stiff layer between the cover and the TA. It carries more of the tension as pitch rises.",
+    now: (d) => `Fold length ${d.len.toFixed(1)} mm, ${d.stretch >= 0 ? "+" : ""}${d.stretch.toFixed(0)}% from the bottom of the range` },
+  glottis: { name: "Membranous and cartilaginous glottis", grp: "Other structures", anchor: () => new THREE.Vector3(0, 1.5, (commissure.z + vpW[1].z) / 2),
+    note: "The front part (green line) lies between the vibrating folds. The back part (blue line) lies between the vocal processes and arytenoids.",
+    now: (d) => `Gap at the vocal processes ${(vpW[1].x - vpW[-1].x).toFixed(1)} mm` },
+  ctjoint: { name: "Cricothyroid joint", grp: "Other structures", meshes: ctJoints, anchor: () => ctJoints[1].position.clone(),
+    note: "The pivot for the pitch tilt.", now: (d) => `Tilt ${d.tilt.toFixed(1)}°` },
+  cajoint: { name: "Cricoarytenoid joint", grp: "Other structures", meshes: caJoints, anchor: () => caJoints[1].getWorldPosition(new THREE.Vector3()),
+    note: "Where the arytenoids rock and glide." }
+};
+for (const k of ["ct", "ta", "lca", "ia", "pca"]) { PARTS[k].meshes = fibers.filter((f) => f.key === k).map((f) => f.m); PARTS[k].now = (d) => `Activity now about ${Math.round(d.act[k] * 100)}%`; }
+for (const k in PARTS) for (const m of PARTS[k].meshes || []) m.userData.part = k;
+const PICKABLE = Object.values(PARTS).flatMap((p) => p.meshes || []);
+
+// parts list
+const GROUPS = [["Cartilages and bone", ["thyroid", "cricoid", "arytenoids", "epiglottis", "hyoid"]], ["Muscles", ["ct", "ta", "lca", "ia", "pca"]], ["Other structures", ["folds", "ligament", "glottis", "ctjoint", "cajoint"]]];
+const SHORT = { thyroid: "Thyroid", cricoid: "Cricoid", arytenoids: "Arytenoids", epiglottis: "Epiglottis", hyoid: "Hyoid", ct: "CT", ta: "TA", lca: "LCA", ia: "IA", pca: "PCA", folds: "Vocal folds", ligament: "Vocal ligament", glottis: "Membranous vs. cartilaginous", ctjoint: "Cricothyroid joint", cajoint: "Cricoarytenoid joint" };
+$("parts").innerHTML = GROUPS.map(([g, keys]) => `<div class="grp">${g}</div><div class="row">${keys.map((k) => `<button type="button" data-part="${k}" aria-pressed="false">${SHORT[k]}</button>`).join("")}</div>`).join("");
+document.querySelectorAll("[data-part]").forEach((b) => b.addEventListener("click", () => select(state.selected === b.dataset.part ? null : b.dataset.part)));
+
+// labels
+const labelEls = {};
+for (const k in PARTS) { const el = document.createElement("div"); el.className = "lbl"; el.textContent = SHORT[k] === "Membranous vs. cartilaginous" ? "Glottis" : SHORT[k]; el.style.display = "none"; $("labels").appendChild(el); labelEls[k] = el; }
+
+const HIGHLIGHT = new THREE.Color(0x1f5fa8);
+function setEmissive(k, on) {
+  const p = PARTS[k];
+  for (const m of p.meshes || []) if (m.material.emissive) m.material.emissive.copy(on ? HIGHLIGHT : (m.material === jointMat || m.material === caJointMat ? new THREE.Color(0x0d2a44) : new THREE.Color(0)));
+  for (const l of p.lines || []) l.material.color.set(on ? 0x5aa9ef : 0xf2c230);
+  if (k === "glottis") memLine.visible = carLine.visible = on;
+}
+let lastD = null;
+function select(k) {
+  if (state.selected) setEmissive(state.selected, false);
+  state.selected = k;
+  if (k) setEmissive(k, true);
+  document.querySelectorAll("[data-part]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.part === k)));
+  if (k && PARTS[k].mus && !$("lyr-mus").checked) { $("lyr-mus").checked = true; musGroup.visible = true; }
+  if (k === "hyoid" && !$("lyr-hyoid").checked) { $("lyr-hyoid").checked = true; hyoid.visible = true; }
+  if (k === "epiglottis" && !$("lyr-epi").checked) { $("lyr-epi").checked = true; epiglottis.visible = true; }
+  updateInfo();
+}
+function updateInfo() {
+  const k = state.selected, el = $("info");
+  if (!k) { el.innerHTML = `<div class="grp">Tap a part</div><h3>Nothing selected</h3><p class="note">Tap any part of the model, or pick one from the Parts list, to see its name and what it does.</p>`; return; }
+  const p = PARTS[k];
+  el.innerHTML = `<div class="grp">${p.grp}</div><h3>${p.name}</h3><p>${p.note}</p>${p.now && lastD ? `<p class="now">${p.now(lastD)}</p>` : ""}`;
+}
+
+// picking
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObjects(PICKABLE.filter((m) => m.visible && (m.parent ? m.parent.visible : true)), false);
+  // see-through thyroid: let clicks pass to what is inside it when it is mostly transparent
+  const h = hits.find((x) => !(x.object.material === thyroidMat && thyroidMat.opacity < 0.5)) || hits[0];
+  select(h ? h.object.userData.part : null);
+});
+
+/* ---------- views ---------- */
+const VIEWS = { front: [0, 6, 118], side: [118, 6, -1], back: [0, 6, -118], above: [0, 112, -2], three: [74, 22, 90] };
+let tween = null;
+function setView(v) {
+  document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  const to = new THREE.Vector3(...VIEWS[v]), from = camera.position.clone(), tgt0 = controls.target.clone();
+  const tgt = v === "above" ? new THREE.Vector3(0, 0, -1) : TARGET;
+  tween = { from, to, tgt0, tgt, t0: performance.now() };
+  // from above, the epiglottis and hyoid hide the glottis, so they fade
+  fadeTop = v === "above";
+}
+let fadeTop = false;
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+camera.position.set(...VIEWS.three);
+
+/* ---------- layer toggles ---------- */
+$("lyr-hyoid").addEventListener("change", (e) => { hyoid.visible = e.target.checked; });
+$("lyr-epi").addEventListener("change", (e) => { epiglottis.visible = e.target.checked; });
+$("lyr-mus").addEventListener("change", (e) => { musGroup.visible = e.target.checked; });
+$("lyr-lbl").addEventListener("change", (e) => { state.allLabels = e.target.checked; });
+$("lyr-vib").addEventListener("change", (e) => { state.vib = e.target.checked; });
+function setThyOp() {
+  const o = 1 - $("thy-op").value / 100;
+  thyroidMat.opacity = o; thyroidMat.depthWrite = o > 0.97; thyroidMat.transparent = o <= 0.97; thyroidMat.needsUpdate = true;
+}
+$("thy-op").addEventListener("input", setThyOp); setThyOp();
+
+/* ============================================================
+   Fold slice (coronal) and pad
+   ============================================================ */
+function fitCanvas(c) {
+  const r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, r.width, r.height];
+}
+function drawSlice(d, theta) {
+  const [g, W, H] = fitCanvas($("slice"));
+  g.clearRect(0, 0, W, H);
+  const sc = Math.min(W / 24, H / 14.5), cx = W / 2, cy = H * 0.36;
+  const X = (mm) => cx + mm * sc, Y = (mm) => cy - mm * sc;
+  // midline
+  g.strokeStyle = "#233042"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, 6); g.lineTo(cx, H - 6); g.stroke(); g.setLineDash([]);
+  const vpd = d.vpd * Math.PI / 180;
+  const midRest = Math.max(0, Math.abs(vpW[1].x) * 0.5 - d.bulge);    // membranous rest gap at mid-fold
+  const xu = Math.max(0, midRest + medialOffset(0.5, theta, vpd, d));
+  const xl = Math.max(0, midRest + medialOffset(0.5, theta, 0, d));
+  const T = d.thick, lat = 8;
+  for (const s of [-1, 1]) {
+    const P = (x, y) => [X(s * x), Y(y)];
+    // body (TA)
+    g.fillStyle = "#c0392b";
+    g.beginPath(); g.moveTo(...P(lat, 1.6)); g.lineTo(...P(xu + 1.6, 0.9)); g.lineTo(...P(xu + 0.25, 0)); g.lineTo(...P(xl + 0.25, -T));
+    g.lineTo(...P(xl + 3, -T - 2.6)); g.lineTo(...P(lat, -T - 6)); g.closePath(); g.fill();
+    // cover
+    g.strokeStyle = "#e8955a"; g.lineWidth = Math.max(3, 0.6 * sc); g.lineJoin = "round";
+    g.beginPath(); g.moveTo(...P(xu + 2.6, 1.05)); g.lineTo(...P(xu + 0.3, 0)); g.lineTo(...P(xl + 0.3, -T)); g.lineTo(...P(xl + 3, -T - 2.6)); g.stroke();
+    // ligament
+    g.fillStyle = "#f2c230"; g.beginPath(); g.arc(...P(xu + 1.3, -0.35), Math.max(3, 0.45 * sc), 0, Math.PI * 2); g.fill();
+  }
+  // contact
+  g.lineWidth = 4; g.strokeStyle = "#3ecf8e";
+  if (xu <= 0.02 || xl <= 0.02) {
+    const top = xu <= 0.02 ? 0 : -T * 0.6, bot = xl <= 0.02 ? -T : -T * 0.4;
+    g.beginPath(); g.moveTo(cx, Y(top)); g.lineTo(cx, Y(bot)); g.stroke();
+  }
+  // labels
+  g.font = "12px IBM Plex Sans, system-ui, sans-serif"; g.fillStyle = "#c9d3e0"; g.textAlign = "left";
+  g.fillText("cover", X(3.4), Y(2.2)); g.fillText("ligament", X(3.4), Y(-0.9)); g.fillText("body (TA)", X(3.8), Y(-T - 2.4));
+  // edge labels at the left, with leaders to the left fold's edges
+  g.textAlign = "left"; g.fillStyle = "#c9d3e0"; g.strokeStyle = "rgba(201,211,224,0.5)"; g.lineWidth = 1;
+  const lx = 78;
+  g.fillText("upper edge", 8, Y(1.6) + 4); g.fillText("lower edge", 8, Y(-T - 1.8) + 4);
+  const Yu = Y(1.6), Yl = Y(-T - 1.8);
+  g.beginPath(); g.moveTo(lx, Yu); g.lineTo(X(-xu - 0.3), Y(0)); g.moveTo(lx, Yl); g.lineTo(X(-xl - 0.3), Y(-T)); g.stroke();
+  g.textAlign = "center"; g.fillStyle = "#8b97a8";
+  g.fillText(d.voiced < 0.05 ? "Not vibrating: folds too far apart" : state.vib ? "Slowed down: one cycle every 1.5 s" : "Vibration paused", cx, H - 8);
+}
+function drawPad() {
+  const [g, W, H] = fitCanvas($("pad"));
+  g.clearRect(0, 0, W, H);
+  const m = 10, w = W - 2 * m, h = H - 2 * m;
+  const X = (v) => m + v * w, Y = (v) => m + (1 - v) * h;
+  // breathing band
+  g.fillStyle = "rgba(143,160,173,0.18)"; g.fillRect(X(0), Y(0.25), w, Y(0) - Y(0.25));
+  g.fillStyle = "rgba(242,194,48,0.10)"; g.fillRect(X(0), Y(0.5), w, Y(0.25) - Y(0.5));
+  g.fillStyle = "rgba(192,57,43,0.14)"; g.fillRect(X(0), Y(1), w, Y(0.86) - Y(1));
+  g.strokeStyle = "#233042"; g.lineWidth = 1;
+  g.strokeRect(X(0), Y(1), w, h);
+  g.beginPath(); g.moveTo(X(0.5), Y(0)); g.lineTo(X(0.5), Y(1)); g.stroke();
+  g.font = "12px IBM Plex Sans, system-ui, sans-serif"; g.fillStyle = "#c9d3e0";
+  g.textAlign = "left"; g.fillText("Falsetto-like (M2)", X(0) + 6, Y(1) + 16); g.fillText("Breathy M2", X(0) + 6, Y(0.25) - 8);
+  g.textAlign = "right"; g.fillText("Chest-like (M1)", X(1) - 6, Y(1) + 16); g.fillText("Breathy M1", X(1) - 6, Y(0.25) - 8);
+  g.textAlign = "center"; g.fillStyle = "#8b97a8";
+  g.fillText("Open for breathing (PCA), no voice", X(0.5), Y(0.12) + 4);
+  g.fillText("pressed", X(0.5), Y(0.93) + 4);
+  g.fillText("← less TA    more TA →", X(0.5), Y(0.42) + 4);
+  // dot
+  g.fillStyle = "#5aa9ef"; g.strokeStyle = "#fff"; g.lineWidth = 2;
+  g.beginPath(); g.arc(X(state.ta), Y(state.add), 9, 0, Math.PI * 2); g.fill(); g.stroke();
+}
+let padDrag = false;
+function padSet(e) {
+  const r = $("pad").getBoundingClientRect(), m = 10;
+  state.ta = clamp((e.clientX - r.left - m) / (r.width - 2 * m));
+  state.add = clamp(1 - (e.clientY - r.top - m) / (r.height - 2 * m));
+  changed();
+}
+$("pad").addEventListener("pointerdown", (e) => { padDrag = true; $("pad").setPointerCapture(e.pointerId); padSet(e); });
+$("pad").addEventListener("pointermove", (e) => { if (padDrag) padSet(e); });
+$("pad").addEventListener("pointerup", () => { padDrag = false; });
+
+// muscle bars
+const BAR_KEYS = ["ct", "ta", "lca", "ia", "pca"];
+$("bars").innerHTML = BAR_KEYS.map((k) => `<div class="bar"><b data-bar="${k}">${k.toUpperCase()}</b><div class="track"><div class="fill" id="bar-${k}" style="background:#${MUS[k].color.toString(16).padStart(6, "0")}"></div></div><span id="barv-${k}">0%</span></div>`).join("");
+document.querySelectorAll("[data-bar]").forEach((b) => b.addEventListener("click", () => select(b.dataset.bar)));
+
+/* ============================================================
+   Sound: closure pulse through five resonances (as in the Vowel Synth Lab)
+   ============================================================ */
+const VOWELS = {
+  treble: { i: [310, 2700], e: [460, 2400], a: [850, 1250], o: [550, 950], u: [380, 900], F345: [3100, 3900, 4600] },
+  low:    { i: [330, 2250], e: [400, 2000], a: [720, 1100], o: [460, 820], u: [310, 820], F345: [2550, 3400, 4200] }
+};
+const BW = [68, 87, 126, 175, 213];
+const VOICE_SRC = `
+class Voice {
+  constructor(sr) {
+    this.sr = sr; this.phase = 0; this.lf0 = Math.log(196); this.f0T = 196;
+    this.F = [720, 1100, 2550, 3400, 4200]; this.FT = this.F.slice(); this.BW = [68, 87, 126, 175, 213];
+    this.A = new Float64Array(5); this.B = new Float64Array(5); this.C = new Float64Array(5);
+    this.Ao = new Float64Array(5); this.Bo = new Float64Array(5); this.Co = new Float64Array(5);
+    this.y1 = new Float64Array(5); this.y2 = new Float64Array(5);
+    this.te = 0.6; this.sigma = 0.3; this.pulse = 0.6; this.noise = 0; this.openDamp = 0.5; this.openDampT = 0.5;
+    this.amp = 0; this.ampT = 0; this.gain = 1; this.pulseS = 0.6; this.noiseS = 0;
+    this.ring = new Float64Array(8192); this.ri = 0; this.kern = null; this.makeKernel();
+    this.dc = 0; this.seed = 22222; this.count = 0;
+    this.env = 0; this.gs = 1; this.relK = Math.exp(-1 / (0.3 * sr));
+    this.kAtt = 1 - Math.exp(-1 / (0.0015 * sr)); this.kRel = 1 - Math.exp(-1 / (0.2 * sr));
+    this.dlen = Math.max(8, Math.round(0.006 * sr)); this.dl = new Float32Array(this.dlen); this.di = 0;
+    this.coefs();
+  }
+  makeKernel() {
+    const s = Math.max(1.5, this.sigma * 1e-3 * this.sr), n = Math.ceil(4 * s), k = new Float64Array(2 * n + 1);
+    const peak = Math.pow(0.25 / this.sigma, 0.5);
+    for (let i = -n; i <= n; i++) k[i + n] = -peak * Math.exp(-(i * i) / (2 * s * s));
+    this.kern = k;
+  }
+  set(p) {
+    if (p.f0 !== undefined) this.f0T = p.f0;
+    if (p.F) this.FT = p.F.slice();
+    if (p.te !== undefined) this.te = p.te;
+    if (p.sigma !== undefined && Math.abs(p.sigma - this.sigma) > 0.005) { this.sigma = p.sigma; this.makeKernel(); }
+    if (p.pulse !== undefined) this.pulse = p.pulse;
+    if (p.noise !== undefined) this.noise = p.noise;
+    if (p.openDamp !== undefined) this.openDampT = p.openDamp;
+    if (p.amp !== undefined) this.ampT = p.amp;
+    if (p.gain !== undefined) this.gain = p.gain;
+  }
+  coefs() {
+    const T = 1 / this.sr;
+    for (let i = 0; i < 5; i++) {
+      const r = Math.exp(-Math.PI * this.BW[i] * T), c = -r * r, b = 2 * r * Math.cos(2 * Math.PI * this.F[i] * T);
+      this.B[i] = b; this.C[i] = c; this.A[i] = 1 - b - c;
+      const ro = Math.exp(-Math.PI * this.BW[i] * (1 + this.openDamp * (i === 0 ? 1.5 : 1)) * T);
+      const co = -ro * ro, bo = 2 * ro * Math.cos(2 * Math.PI * this.F[i] * T);
+      this.Bo[i] = bo; this.Co[i] = co; this.Ao[i] = 1 - bo - co;
+    }
+  }
+  rand() { this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff; return this.seed / 0x3fffffff - 1; }
+  render(out, n) {
+    const sr = this.sr, k16 = 1 - Math.exp(-16 / (sr * 0.015)), kG = 1 - Math.exp(-1 / (sr * 0.03)), kA = 1 - Math.exp(-1 / (sr * 0.02));
+    const R = this.ring, RN = R.length, dcK = 1 - Math.exp(-2 * Math.PI * 30 / sr);
+    for (let s = 0; s < n; s++) {
+      if ((this.count++ & 15) === 0) {
+        for (let i = 0; i < 5; i++) this.F[i] += (this.FT[i] - this.F[i]) * k16;
+        this.openDamp += (this.openDampT - this.openDamp) * k16 * 4;
+        this.coefs();
+      }
+      this.pulseS += (this.pulse - this.pulseS) * kA; this.noiseS += (this.noise - this.noiseS) * kA;
+      this.lf0 += (Math.log(this.f0T) - this.lf0) * kG;
+      const f = Math.exp(this.lf0), before = this.phase;
+      this.phase += f / sr; if (this.phase >= 1) this.phase -= 1;
+      const crossed = (before < this.te && this.phase >= this.te) || (this.phase < before && before < this.te);
+      if (crossed && this.pulseS > 0.002) {
+        const k = this.kern, L = k.length, a = this.pulseS;
+        for (let j = 0; j < L; j++) R[(this.ri + j) % RN] += a * k[j];
+      }
+      let x = R[this.ri]; R[this.ri] = 0; this.ri = (this.ri + 1) % RN;
+      this.dc += (x - this.dc) * dcK; x -= this.dc;                    // remove DC, as the Vowel Synth tables do
+      const open = this.phase < this.te;
+      x *= 0.35;
+      if (this.noiseS > 0) x += this.rand() * this.noiseS * (open ? 1 : 0.3) * 0.02;
+      const A = open ? this.Ao : this.A, B = open ? this.Bo : this.B, C = open ? this.Co : this.C;
+      for (let i = 0; i < 5; i++) { const y = A[i] * x + B[i] * this.y1[i] + C[i] * this.y2[i]; this.y2[i] = this.y1[i]; this.y1[i] = y; x = y; }
+      this.amp += (this.ampT - this.amp) * kA;
+      const yv = x * this.gain * this.amp;
+      const ay = Math.abs(yv); this.env = ay > this.env ? ay : this.env * this.relK;
+      const TH = 0.3, CEIL = 0.85; let gt = 1;
+      if (this.env > TH) { const tgt = Math.min(CEIL, TH * Math.pow(this.env / TH, 1 / 3)); gt = tgt / this.env; }
+      this.gs += (gt - this.gs) * (gt < this.gs ? this.kAtt : this.kRel);
+      const dd = this.dl[this.di]; this.dl[this.di] = yv; this.di = (this.di + 1) % this.dlen;
+      let o = dd * this.gs; if (o > 0.98) o = 0.98; else if (o < -0.98) o = -0.98;
+      out[s] = o;
+    }
+  }
+}`;
+const PROC_SRC = VOICE_SRC + `
+class VoiceProc extends AudioWorkletProcessor {
+  constructor() { super(); this.v = new Voice(sampleRate); this.port.onmessage = (e) => this.v.set(e.data); }
+  process(inputs, outputs) { const out = outputs[0]; this.v.render(out[0], out[0].length); for (let c = 1; c < out.length; c++) out[c].set(out[0]); return true; }
+}
+registerProcessor('voice-proc', VoiceProc);`;
+let ctx = null, node = null, fallbackVoice = null, gainCal = 1;
+function soundParams(d) {
+  const v = VOWELS[state.voice], [f1, f2] = v[state.vowel];
+  return { f0: hzOf(state.midi), F: [f1, f2, ...v.F345], te: 1 - Math.max(0.12, d.cq || 0.12), sigma: clamp(d.sigmaMs, 0.08, 0.45),
+    pulse: d.pulse, noise: d.noise, openDamp: d.openDamp, gain: gainCal * 2.2, amp: state.playing ? state.vol : 0 };
+}
+function send(d) {
+  if (!ctx) return;
+  const p = soundParams(d);
+  if (node) node.port.postMessage(p); else if (fallbackVoice) fallbackVoice.set(p);
+}
+async function startAudio() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const url = URL.createObjectURL(new Blob([PROC_SRC], { type: "application/javascript" }));
+    await ctx.audioWorklet.addModule(url);
+    node = new AudioWorkletNode(ctx, "voice-proc", { outputChannelCount: [2] });
+    node.connect(ctx.destination);
+  } catch (err) {
+    const V = new Function(VOICE_SRC + "; return Voice;")();
+    fallbackVoice = new V(ctx.sampleRate);
+    const sp = ctx.createScriptProcessor(1024, 0, 2);
+    sp.onaudioprocess = (e) => { const L = e.outputBuffer.getChannelData(0); fallbackVoice.render(L, L.length); e.outputBuffer.getChannelData(1).set(L); };
+    sp.connect(ctx.destination);
+    $("status").textContent = "Using the basic audio path (open from a web address for the best sound).";
+  }
+}
+async function setPlaying(on) {
+  if (on) { await startAudio(); if (ctx.state === "suspended") await ctx.resume(); }
+  state.playing = on;
+  $("play").textContent = on ? "Stop" : "Play"; $("play").classList.toggle("on", on);
+  changed();
+}
+$("play").addEventListener("click", () => setPlaying(!state.playing));
+
+/* ============================================================
+   Controls
+   ============================================================ */
+function pressGroup(sel, attr, val) { document.querySelectorAll(sel).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === val))); }
+function setRangeForVoice() {
+  const [lo, hi] = RANGE[state.voice];
+  $("pitch").min = lo; $("pitch").max = hi;
+  state.midi = clamp(state.midi, lo, hi); $("pitch").value = state.midi;
+  $("prange").textContent = `range ${noteName(lo)} to ${noteName(hi)}`;
+}
+document.querySelectorAll("[data-voice]").forEach((b) => b.addEventListener("click", () => {
+  const old = state.voice; state.voice = b.dataset.voice; pressGroup("[data-voice]", "voice", state.voice);
+  if (old !== state.voice) state.midi += state.voice === "treble" ? 12 : -12;
+  setRangeForVoice(); changed();
+}));
+document.querySelectorAll("[data-vowel]").forEach((b) => b.addEventListener("click", () => { state.vowel = b.dataset.vowel; pressGroup("[data-vowel]", "vowel", state.vowel); changed(); }));
+$("vol").addEventListener("input", (e) => { state.vol = e.target.value / 100; $("vol-out").textContent = e.target.value + "%"; changed(); });
+$("pitch").addEventListener("input", (e) => { state.midi = +e.target.value; changed(); });
+const stepPitch = (k) => { const [lo, hi] = RANGE[state.voice]; state.midi = clamp(state.midi + k, lo, hi); $("pitch").value = state.midi; changed(); };
+$("pup").addEventListener("click", () => stepPitch(1)); $("pdown").addEventListener("click", () => stepPitch(-1));
+document.querySelectorAll("[data-reg]").forEach((b) => b.addEventListener("click", () => { state.ta = b.dataset.reg === "m1" ? 0.78 : 0.2; changed(); }));
+const ADD_PRE = { breathe: 0.08, breathy: 0.38, balanced: 0.68, pressed: 0.94 };
+document.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => { state.add = ADD_PRE[b.dataset.add]; changed(); }));
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, select, textarea")) return;
+  if (e.code === "Space") { e.preventDefault(); setPlaying(!state.playing); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); stepPitch(1); }
+  else if (e.key === "ArrowDown") { e.preventDefault(); stepPitch(-1); }
+  else if (e.key === "1") { state.ta = 0.2; changed(); }
+  else if (e.key === "2") { state.ta = 0.78; changed(); }
+});
+
+/* ============================================================
+   Update loop
+   ============================================================ */
+let restLen = null;
+function poseFor(d) {
+  thyGroup.rotation.x = d.tilt * Math.PI / 180;
+  thyGroup.updateMatrixWorld(true);
+  placeArytenoids(d);
+}
+function computeRestLen() {
+  // fold length at the bottom of the range with the current register and adduction, for the stretch readout
+  const saved = state.midi; state.midi = RANGE[state.voice][0];
+  const d0 = derive(); poseFor(d0);
+  const c = thyPt(0, 0, 11.2), v = aryPt(1, ARY_PTS.vp);
+  state.midi = saved;
+  return c.distanceTo(v);
+}
+function changed() {
+  const d = derive();
+  restLen = computeRestLen();
+  poseFor(d);
+  placeFibers(d);
+  const c = thyPt(0, 0, 11.2), v = aryPt(1, ARY_PTS.vp);
+  d.len = c.distanceTo(v); d.stretch = (d.len / restLen - 1) * 100;
+  lastD = d;
+  // readouts
+  $("r-note").textContent = noteName(state.midi); $("r-hz").textContent = Math.round(hzOf(state.midi)) + " Hz";
+  $("pnote").textContent = noteName(state.midi);
+  $("r-tilt").textContent = d.tilt.toFixed(1) + "°";
+  $("r-len").textContent = d.len.toFixed(1) + " mm"; $("r-stretch").textContent = (d.stretch >= 0 ? "+" : "") + d.stretch.toFixed(0) + "% from lowest note";
+  $("r-reg").textContent = d.voiced < 0.05 ? "–" : d.reg; $("r-regs").textContent = d.voiced < 0.05 ? "not voicing" : d.reg === "M1" ? "chest-like, thick folds" : "falsetto-like, thin folds";
+  $("r-glot").textContent = d.glot;
+  $("r-gap").textContent = `back gap ${Math.max(0, aryPt(1, ARY_PTS.vp).x - aryPt(-1, ARY_PTS.vp).x).toFixed(1)} mm`;
+  $("r-cq").textContent = d.voiced < 0.05 ? "–" : d.cq.toFixed(2);
+  for (const k of BAR_KEYS) { $("bar-" + k).style.width = Math.round(d.act[k] * 100) + "%"; $("barv-" + k).textContent = Math.round(d.act[k] * 100) + "%"; }
+  pressGroup("[data-reg]", "reg", Math.abs(state.ta - 0.78) < 0.01 ? "m1" : Math.abs(state.ta - 0.2) < 0.01 ? "m2" : "");
+  const preset = Object.keys(ADD_PRE).find((k) => Math.abs(ADD_PRE[k] - state.add) < 0.005) || "";
+  pressGroup("[data-add]", "add", preset);
+  $("slice-note").textContent = d.voiced < 0.05 ? "The arytenoids are apart for breathing, so the folds do not vibrate."
+    : `Vibrating thickness about ${d.thick.toFixed(1)} mm. The upper edge follows the lower edge by about ${Math.round(d.vpd)}°.`;
+  drawPad();
+  updateInfo();
+  send(d);
+}
+
+function resize() {
+  const r = host.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height; camera.zoom = Math.min(1, camera.aspect / 1.25); camera.updateProjectionMatrix();
+}
+new ResizeObserver(() => { resize(); if (lastD) { drawPad(); } }).observe(host);
+window.addEventListener("resize", () => { if (lastD) drawPad(); });
+
+const tmp = new THREE.Vector3();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (tween) {
+    const t = clamp((now - tween.t0) / 700), e = t * t * (3 - 2 * t);
+    // move along a sphere so the camera does not pass through the model
+    const r = lerp(tween.from.length(), tween.to.length(), e);
+    camera.position.copy(tween.from.clone().normalize().lerp(tween.to.clone().normalize(), e).normalize().multiplyScalar(r));
+    controls.target.lerpVectors(tween.tgt0, tween.tgt, e);
+    if (t >= 1) tween = null;
+  }
+  controls.update();
+  const d = lastD;
+  const theta = state.vib ? (now / 1500) * Math.PI * 2 : Math.PI * 1.5 + Math.PI * 0.5;
+  buildFolds(d, theta);
+  // glottis markers
+  if (memLine.visible) {
+    const y = Math.max(commissure.y, vpW[1].y) + 0.6;
+    memLine.geometry.setFromPoints([new THREE.Vector3(0, y, commissure.z), new THREE.Vector3(0, y, vpW[1].z)]);
+    carLine.geometry.setFromPoints([new THREE.Vector3(0, y, vpW[1].z), new THREE.Vector3(0, y, aryPt(1, [-2.5, 0, -3.0]).z)]);
+  }
+  // fade parts that hide the glottis from above
+  const topOp = fadeTop ? 0.15 : 1;
+  for (const [m, base] of [[epiglottis, epiMat], [hyoid, hyoidMat]]) {
+    base.opacity += (topOp - base.opacity) * 0.15; base.transparent = base.opacity < 0.99; base.depthWrite = base.opacity > 0.99;
+  }
+  drawSlice(d, theta);
+  renderer.render(scene, camera);
+  // labels
+  const r = host.getBoundingClientRect();
+  for (const k in PARTS) {
+    const el = labelEls[k], sel = state.selected === k;
+    const p = PARTS[k];
+    let vis = sel || state.allLabels;
+    if (p.mus && !musGroup.visible) vis = false;
+    if (k === "hyoid" && !hyoid.visible) vis = false;
+    if (k === "epiglottis" && !epiglottis.visible) vis = false;
+    if (!vis) { el.style.display = "none"; continue; }
+    tmp.copy(p.anchor()).project(camera);
+    if (tmp.z > 1) { el.style.display = "none"; continue; }
+    el.style.display = "block"; el.classList.toggle("sel", sel);
+    el.style.left = ((tmp.x + 1) / 2 * r.width) + "px"; el.style.top = ((1 - tmp.y) / 2 * r.height) + "px";
+  }
+}
+
+setRangeForVoice();
+resize();
+changed();
+requestAnimationFrame(frame);
+window.__larynx = { state, derive, changed, select, setView, PARTS, aryPt, thyPt, ARY_PTS, soundParams, VOICE_SRC };
+</script>
+</body>
+</html>
