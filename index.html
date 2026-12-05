@@ -264,7 +264,7 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
             <button type="button" data-view="above" aria-pressed="false">From above</button>
             <button type="button" data-view="three" aria-pressed="true">3/4</button>
           </div>
-          <div class="hint3d">Drag to turn, scroll or pinch to zoom, tap a part to name it</div>
+          <div class="hint3d">Drag to turn, scroll or pinch to zoom, tap a part to name it, double-tap to see through it</div>
         </div>
         <div class="layers" id="layers">
           <label class="check"><input type="checkbox" id="lyr-hyoid" checked> Hyoid</label>
@@ -272,6 +272,7 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
           <label class="check"><input type="checkbox" id="lyr-mus" checked> Muscles</label>
           <label class="check"><input type="checkbox" id="lyr-lbl"> All labels</label>
           <label class="check"><input type="checkbox" id="lyr-vib" checked> Show vibration (slowed)</label>
+          <button type="button" id="solid-all" hidden>Make all solid again</button>
           <label class="check">Thyroid see-through <input type="range" id="thy-op" min="0" max="100" value="30" aria-label="Thyroid see-through"></label>
         </div>
         <div class="info" id="info">
@@ -657,17 +658,30 @@ const cricoid = new THREE.Mesh(
     return [x + bump * x / rr, CRIC.yb + v * cricH(th), z + bump * (z - CRIC.zc) / rr];
   }, (u, v) => (2.4 + 1.6 * Math.max(0, -Math.cos(u * Math.PI * 2))) * (0.45 + 0.55 * Math.sqrt(Math.sin(Math.PI * v))), true),
   cricoidMat);
-scene.add(cricoid);
 
 /* trachea rings for orientation (not labeled) */
+const trRings = [];
 const trMat = mat(0x8fa0ad, { transparent: true, opacity: 0.18, depthWrite: false });
 for (let k = 0; k < 2; k++) {
   const t = new THREE.Mesh(new THREE.TorusGeometry(11.2, 1.3, 10, 56), trMat);
-  t.rotation.x = Math.PI / 2; t.position.set(0, -26.5 - k * 5.5, -1); t.scale.set(1, 1.08, 0.7); scene.add(t);
+  t.rotation.x = Math.PI / 2; t.position.set(0, -26.5 - k * 5.5, -1); t.scale.set(1, 1.08, 0.7); trRings.push(t);
 }
 
 /* ---------- thyroid: two laminae meeting at the front angle; tilts on the cricothyroid joints ---------- */
 const PIVOT = new THREE.Vector3(0, -15, -6);            // line through the two cricothyroid joints
+// The CT rotates the thyroid and cricoid toward each other about this line. The thyroid is held from above by the
+// hyoid, so most of the visible motion is the cricoid tipping up in front (and back at the top of its plate),
+// carrying the arytenoids with it.
+const THY_SHARE = 0.3;
+const cricGroup = new THREE.Group(); cricGroup.position.copy(PIVOT); scene.add(cricGroup);
+cricoid.position.copy(PIVOT).negate(); cricGroup.add(cricoid);
+for (const t of trRings) { t.position.sub(PIVOT); cricGroup.add(t); }
+const cricPt = (v) => cricGroup.localToWorld(v.clone().sub(PIVOT));   // rest-position point on the cricoid, moving with it
+function setTilt(tilt) {
+  thyGroup.rotation.x = THY_SHARE * tilt * Math.PI / 180;
+  cricGroup.rotation.x = -(1 - THY_SHARE) * tilt * Math.PI / 180;
+  thyGroup.updateMatrixWorld(true); cricGroup.updateMatrixWorld(true);
+}
 const TW = 21, TD = 25;   // half width and front-to-back depth of the thyroid (mm)
 const thyTop = (U) => { const a = Math.abs(U); return a < 0.4 ? 7 + 11.5 * Math.pow(Math.sin(Math.PI / 2 * a / 0.4), 1.4) : 18.5 - 6 * sm((a - 0.4) / 0.6); };
 const thyBot = (U) => { const a = Math.abs(U); return -10 - 1.8 * sm(a / 0.15) - 0.9 * Math.exp(-Math.pow((a - 0.55) / 0.14, 2)) + 0.5 * sm((a - 0.75) / 0.25); };
@@ -719,8 +733,9 @@ epiglottis.position.copy(PIVOT).negate(); thyGroup.add(epiglottis);
 
 /* ---------- hyoid (bone): flattened body in front, greater horns tapering back to knobs, small lesser horns ---------- */
 const hyoidMat = mat(BONE, { roughness: 0.6 });
-const hyoid = new THREE.Group(); scene.add(hyoid);
-const hyoidMeshes = [];
+const hyoid = new THREE.Group(); hyoid.position.copy(PIVOT).negate(); thyGroup.add(hyoid);
+const hyoidMeshes = [], thyrohyoidMeshes = [];
+const thyrohyoidMat = mat(0xeee4cf, { roughness: 0.7 });
 {
   const pts = [[-21, 35.5, -16.5], [-20.4, 34, -9], [-17.5, 32.6, 0], [-11, 32, 8.5], [0, 32, 12.5], [11, 32, 8.5], [17.5, 32.6, 0], [20.4, 34, -9], [21, 35.5, -16.5]];
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
@@ -735,6 +750,12 @@ const hyoidMeshes = [];
     hyoidMeshes.push(new THREE.Mesh(knob, hyoidMat), new THREE.Mesh(lesser, hyoidMat));
   }
   hyoidMeshes.forEach((m) => hyoid.add(m));
+  // lateral thyrohyoid ligaments: superior horn tip of the thyroid to the end of the hyoid's greater horn
+  for (const s of [-1, 1]) {
+    const cord = new THREE.LineCurve3(new THREE.Vector3(20.3 * s, 30.2, -13.6), new THREE.Vector3(20.9 * s, 34.1, -16.4));
+    const m = new THREE.Mesh(sweepGeometry(cord, 6, 10, () => [0.55, 0.55]), thyrohyoidMat);
+    hyoid.add(m); thyrohyoidMeshes.push(m);
+  }
 }
 
 /* ---------- arytenoids: smooth three-sided pyramids; rock and glide on the cricoid's upper back rim ---------- */
@@ -759,7 +780,7 @@ ARY_PTS.vp[1] += 0.3;
 const arytenoidMat = cartMat();
 const aryGroups = {};
 for (const s of [-1, 1]) {
-  const g = new THREE.Group(); scene.add(g);
+  const g = new THREE.Group(); cricGroup.add(g);
   const geo = loftGeometry(64, 30, (phi, h) => aryPoint(phi, h));
   if (s < 0) { geo.scale(-1, 1, 1); geo.index.array.reverse(); geo.computeVertexNormals(); }
   const m = new THREE.Mesh(geo, arytenoidMat);
@@ -797,7 +818,7 @@ function placeArytenoids(d) {
   const rho = rotFor(d.vpGap, d.glide);
   for (const s of [-1, 1]) {
     const g = aryGroups[s].group;
-    g.position.set(s * (ARY_BASE.x - d.glide), ARY_BASE.y, ARY_BASE.z + d.taPull);
+    g.position.set(s * (ARY_BASE.x - d.glide) - PIVOT.x, ARY_BASE.y - PIVOT.y, ARY_BASE.z + d.taPull - PIVOT.z);
     g.rotation.set(0, -s * rho, 0);
     g.updateMatrixWorld(true);
   }
@@ -944,7 +965,7 @@ function placeMuscles(d) {
   }
 }
 // points on the cricoid surface
-const cricRim = (th, dy = 0, out = 0.5) => { const [x, z] = cricXZ(th), r = Math.hypot(x, z - CRIC.zc); return new THREE.Vector3(x * (1 + out / r), CRIC.yb + cricH(th) + dy, CRIC.zc + (z - CRIC.zc) * (1 + out / r)); };
+const cricRim = (th, dy = 0, out = 0.5) => { const [x, z] = cricXZ(th), r = Math.hypot(x, z - CRIC.zc); return cricPt(new THREE.Vector3(x * (1 + out / r), CRIC.yb + cricH(th) + dy, CRIC.zc + (z - CRIC.zc) * (1 + out / r))); };
 const cricBackZ = (x) => { // outer z of the lamina at a given x (back of the cricoid)
   let lo = Math.PI / 2, hi = Math.PI; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (cricXZ(m)[0] > Math.abs(x)) lo = m; else hi = m; } return cricXZ((lo + hi) / 2)[1];
 };
@@ -964,7 +985,7 @@ for (const s of [-1, 1]) {
   sheet("lca", s, () => [1.05, 1.3, 1.55, 1.75].map((th) => cricRim(s * th, -0.4, 0.3)), () => [[1.75, 0.04], [PHI_M - 0.15, 0.1], [PHI_M, 0.16]].map(([ph, h]) => aryOut(s, ph, h, 0.2)), 1.4,
     (p) => new THREE.Vector3(Math.sign(p.x) || s, 0.5, 0).normalize());
   // PCA: fans from the hollow on the back of the cricoid up and out to the muscular process
-  sheet("pca", s, () => [[8.5, -19.5], [5, -20.5], [2.2, -19.5], [1.9, -15], [1.9, -10.5], [2.2, -6.5]].map(([x, y]) => new THREE.Vector3(s * x, y, cricBackZ(x) - 0.4)),
+  sheet("pca", s, () => [[8.5, -19.5], [5, -20.5], [2.2, -19.5], [1.9, -15], [1.9, -10.5], [2.2, -6.5]].map(([x, y]) => cricPt(new THREE.Vector3(s * x, y, cricBackZ(x) - 0.4))),
     () => [[PHI_M - 0.1, 0.02], [PHI_M + 0.2, 0.06], [PHI_M + 0.45, 0.12], [PHI_M + 0.65, 0.18]].map(([ph, h]) => aryOut(s, ph, h, 0.2)), 2.6,
     () => new THREE.Vector3(0, 0, -1));
 }
@@ -1012,15 +1033,17 @@ const PARTS = {
   ctjoint: { name: "Cricothyroid joint", grp: "Other structures", meshes: ctJoints, anchor: () => ctJoints[1].position.clone(),
     note: "The pivot for the pitch tilt.", now: (d) => `Tilt ${d.tilt.toFixed(1)}°` },
   cajoint: { name: "Cricoarytenoid joint", grp: "Other structures", meshes: caJoints, anchor: () => caJoints[1].getWorldPosition(new THREE.Vector3()),
-    note: "Where the arytenoids rock and glide." }
+    note: "Where the arytenoids rock and glide." },
+  thyrohyoid: { name: "Thyrohyoid ligaments", grp: "Other structures", meshes: thyrohyoidMeshes, anchor: () => thyrohyoidMeshes[1].localToWorld(new THREE.Vector3(20.6, 32.2, -15)),
+    note: "Cords from the tips of the thyroid's upper horns to the ends of the hyoid's greater horns. Together with the thyrohyoid membrane (not shown), they hang the larynx from the hyoid, so the thyroid and hyoid move together. When the CT contracts, the cricoid does most of the tipping." }
 };
 for (const k of ["ct", "ta", "lca", "ia", "pca"]) { PARTS[k].meshes = sheets.filter((f) => f.key === k).map((f) => f.m); PARTS[k].now = (d) => `Activity now about ${Math.round(d.act[k] * 100)}%`; }
 for (const k in PARTS) for (const m of PARTS[k].meshes || []) m.userData.part = k;
 const PICKABLE = Object.values(PARTS).flatMap((p) => p.meshes || []);
 
 // parts list
-const GROUPS = [["Cartilages and bone", ["thyroid", "cricoid", "arytenoids", "epiglottis", "hyoid"]], ["Muscles", ["ct", "ta", "lca", "ia", "pca"]], ["Other structures", ["folds", "ligament", "glottis", "ctjoint", "cajoint"]]];
-const SHORT = { thyroid: "Thyroid", cricoid: "Cricoid", arytenoids: "Arytenoids", epiglottis: "Epiglottis", hyoid: "Hyoid", ct: "CT", ta: "TA", lca: "LCA", ia: "IA", pca: "PCA", folds: "Vocal folds", ligament: "Vocal ligament", glottis: "Membranous vs. cartilaginous", ctjoint: "Cricothyroid joint", cajoint: "Cricoarytenoid joint" };
+const GROUPS = [["Cartilages and bone", ["thyroid", "cricoid", "arytenoids", "epiglottis", "hyoid"]], ["Muscles", ["ct", "ta", "lca", "ia", "pca"]], ["Other structures", ["folds", "ligament", "glottis", "ctjoint", "cajoint", "thyrohyoid"]]];
+const SHORT = { thyroid: "Thyroid", cricoid: "Cricoid", arytenoids: "Arytenoids", epiglottis: "Epiglottis", hyoid: "Hyoid", ct: "CT", ta: "TA", lca: "LCA", ia: "IA", pca: "PCA", folds: "Vocal folds", ligament: "Vocal ligament", glottis: "Membranous vs. cartilaginous", ctjoint: "Cricothyroid joint", cajoint: "Cricoarytenoid joint", thyrohyoid: "Thyrohyoid ligaments" };
 $("parts").innerHTML = GROUPS.map(([g, keys]) => `<div class="grp">${g}</div><div class="row">${keys.map((k) => `<button type="button" data-part="${k}" aria-pressed="false">${SHORT[k]}</button>`).join("")}</div>`).join("");
 document.querySelectorAll("[data-part]").forEach((b) => b.addEventListener("click", () => select(state.selected === b.dataset.part ? null : b.dataset.part)));
 
@@ -1042,7 +1065,7 @@ function select(k) {
   if (k) setEmissive(k, true);
   document.querySelectorAll("[data-part]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.part === k)));
   if (k && PARTS[k].mus && !$("lyr-mus").checked) { $("lyr-mus").checked = true; musGroup.visible = true; }
-  if (k === "hyoid" && !$("lyr-hyoid").checked) { $("lyr-hyoid").checked = true; hyoid.visible = true; }
+  if ((k === "hyoid" || k === "thyrohyoid") && !$("lyr-hyoid").checked) { $("lyr-hyoid").checked = true; hyoid.visible = true; }
   if (k === "epiglottis" && !$("lyr-epi").checked) { $("lyr-epi").checked = true; epiglottis.visible = true; }
   updateInfo();
 }
@@ -1064,10 +1087,20 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(mouse, camera);
   const hits = ray.intersectObjects(PICKABLE.filter((m) => m.visible && (m.parent ? m.parent.visible : true)), false);
-  // see-through thyroid: let clicks pass to what is inside it when it is mostly transparent
-  const h = hits.find((x) => !(x.object.material === thyroidMat && thyroidMat.opacity < 0.5)) || hits[0];
-  select(h ? h.object.userData.part : null);
+  // see-through parts let taps pass to what is inside them
+  const h = hits.find((x) => !(x.object.material.transparent && x.object.material.opacity < 0.5)) || hits[0];
+  const part = h ? h.object.userData.part : null;
+  const front = hits[0] ? hits[0].object.userData.part : null;   // the part nearest the viewer, see-through or not
+  const now = performance.now();
+  if (front && lastTap.front === front && now - lastTap.t < 380) {
+    toggleGhost(front); lastTap = { front: null, t: 0 };     // double-tap: the front part turns see-through, or solid again
+    return;
+  }
+  lastTap = { front, t: now };
+  select(part);
 });
+let lastTap = { front: null, t: 0 };
+renderer.domElement.addEventListener("dblclick", (e) => e.preventDefault());
 
 /* ---------- views ---------- */
 const VIEWS = { front: [0, 8, 135], side: [135, 8, -1], back: [0, 8, -135], above: [0, 112, -2], three: [84, 30, 102] };
@@ -1090,11 +1123,34 @@ $("lyr-epi").addEventListener("change", (e) => { epiglottis.visible = e.target.c
 $("lyr-mus").addEventListener("change", (e) => { musGroup.visible = e.target.checked; });
 $("lyr-lbl").addEventListener("change", (e) => { state.allLabels = e.target.checked; });
 $("lyr-vib").addEventListener("change", (e) => { state.vib = e.target.checked; });
+/* see-through parts: double-tap toggles a part; the thyroid slider and the from-above fade still apply on top */
+const ghosts = new Set();
+const GHOST_OP = 0.18;
+let thyBaseOp = 1, topFade = 1;
+function partMats(k) { return [...new Set((PARTS[k].meshes || []).map((m) => m.material))]; }
+function applyOpacity() {
+  const base = new Map();
+  base.set(thyroidMat, thyBaseOp); base.set(epiMat, topFade); base.set(hyoidMat, topFade); base.set(thyrohyoidMat, topFade);
+  const all = new Set([thyroidMat, epiMat, hyoidMat, thyrohyoidMat]);
+  for (const k in PARTS) for (const m of partMats(k)) all.add(m);
+  const ghostMats = new Set(); for (const k of ghosts) for (const m of partMats(k)) ghostMats.add(m);
+  for (const m of all) {
+    const o = (base.has(m) ? base.get(m) : 1) * (ghostMats.has(m) ? GHOST_OP : 1);
+    const t = o < 0.97;
+    if (m.opacity !== o || m.transparent !== t) { m.opacity = o; if (m.transparent !== t) m.needsUpdate = true; m.transparent = t; m.depthWrite = !t; }
+  }
+}
+function toggleGhost(k) {
+  if (ghosts.has(k)) ghosts.delete(k); else ghosts.add(k);
+  $("solid-all").hidden = ghosts.size === 0;
+  applyOpacity();
+}
 function setThyOp() {
-  const o = 1 - $("thy-op").value / 100;
-  thyroidMat.opacity = o; thyroidMat.depthWrite = o > 0.97; thyroidMat.transparent = o <= 0.97; thyroidMat.needsUpdate = true;
+  thyBaseOp = 1 - $("thy-op").value / 100;
+  if (typeof applyOpacity === "function" && typeof PARTS !== "undefined") applyOpacity();
 }
 $("thy-op").addEventListener("input", setThyOp); setThyOp();
+$("solid-all").addEventListener("click", () => { ghosts.clear(); $("solid-all").hidden = true; applyOpacity(); });
 
 /* ============================================================
    Fold slice (coronal) and pad
@@ -1437,28 +1493,31 @@ document.addEventListener("keydown", (e) => {
    Update loop
    ============================================================ */
 let restLen = null;
-function foldLenAt(tilt, pull, vp0) {
-  thyGroup.rotation.x = tilt * Math.PI / 180; thyGroup.updateMatrixWorld(true);
-  return thyPt(0, 0, 11.2).distanceTo(new THREE.Vector3(vp0.x, vp0.y, vp0.z + pull));
+function foldLenAt(tilt, pull, vpL) {
+  // vpL: vocal process tip in the cricoid's own frame, with no forward pull
+  setTilt(tilt);
+  const vp = cricGroup.localToWorld(new THREE.Vector3(vpL.x, vpL.y, vpL.z + pull));
+  return thyPt(0, 0, 11.2).distanceTo(vp);
 }
 function poseFor(d) {
-  // arytenoids first (adduction), measured with no forward pull, then find the CT tilt that gives the stretch
+  // arytenoids first (adduction), measured with no forward pull, then find the CT rotation that gives the stretch
+  setTilt(0);
   d.taPull = 0; placeArytenoids(d);
-  const vp0 = aryPt(1, ARY_PTS.vp);
-  restLen = foldLenAt(0, 0, vp0);
+  const vpL = cricGroup.worldToLocal(aryPt(1, ARY_PTS.vp));
+  restLen = foldLenAt(0, 0, vpL);
   const want = restLen * (1 + d.e);
   let pull = d.taPull0, lo = -6, hi = 24;
-  if (foldLenAt(lo, pull, vp0) > want) {
-    // shorter than the thyroid can tilt back: the TA pulls the arytenoids further forward
+  if (foldLenAt(lo, pull, vpL) > want) {
+    // shorter than the cartilages can rotate back: the TA pulls the arytenoids further forward
     let a = pull, b = 5;
-    for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if (foldLenAt(lo, m, vp0) > want) a = m; else b = m; }
+    for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if (foldLenAt(lo, m, vpL) > want) a = m; else b = m; }
     pull = (a + b) / 2; d.tilt = lo;
   } else {
-    for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (foldLenAt(m, pull, vp0) < want) lo = m; else hi = m; }
+    for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (foldLenAt(m, pull, vpL) < want) lo = m; else hi = m; }
     d.tilt = (lo + hi) / 2;
   }
   d.taPull = pull;
-  thyGroup.rotation.x = d.tilt * Math.PI / 180; thyGroup.updateMatrixWorld(true);
+  setTilt(d.tilt);
   placeArytenoids(d);
 }
 function changed() {
@@ -1525,9 +1584,7 @@ function frame(now) {
   }
   // fade parts that hide the glottis from above
   const topOp = fadeTop ? 0.15 : 1;
-  for (const [m, base] of [[epiglottis, epiMat], [hyoid, hyoidMat]]) {
-    base.opacity += (topOp - base.opacity) * 0.15; base.transparent = base.opacity < 0.99; base.depthWrite = base.opacity > 0.99;
-  }
+  if (Math.abs(topFade - topOp) > 0.002) { topFade += (topOp - topFade) * 0.15; applyOpacity(); }
   drawSlice(d, theta);
   if (host.offsetParent !== null) renderer.render(scene, camera);
   // labels
@@ -1537,7 +1594,7 @@ function frame(now) {
     const p = PARTS[k];
     let vis = sel || state.allLabels;
     if (p.mus && !musGroup.visible) vis = false;
-    if (k === "hyoid" && !hyoid.visible) vis = false;
+    if ((k === "hyoid" || k === "thyrohyoid") && !hyoid.visible) vis = false;
     if (k === "epiglottis" && !epiglottis.visible) vis = false;
     if (!vis) { el.style.display = "none"; continue; }
     tmp.copy(p.anchor()).project(camera);
