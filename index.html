@@ -140,7 +140,7 @@ html, button, input, select, label { touch-action: manipulation; }
           <label class="check"><input type="checkbox" id="lyr-mus" checked> Muscles</label>
           <label class="check"><input type="checkbox" id="lyr-lbl"> All labels</label>
           <label class="check"><input type="checkbox" id="lyr-vib" checked> Show vibration (slowed)</label>
-          <label class="check">Thyroid see-through <input type="range" id="thy-op" min="0" max="100" value="45" aria-label="Thyroid see-through"></label>
+          <label class="check">Thyroid see-through <input type="range" id="thy-op" min="0" max="100" value="30" aria-label="Thyroid see-through"></label>
         </div>
         <div class="info" id="info">
           <div class="grp">Tap a part</div>
@@ -277,18 +277,19 @@ function derive() {
   const d = {};
   d.p = p;
   d.voiced = smooth(0.2, 0.3, y);                         // below about y 0.25 the folds are too far apart to vibrate
-  d.chink = clamp((0.6 - y) / 0.35);                       // gap between the arytenoids (posterior chink)
+  d.iaClose = smooth(0.4, 0.82, y);                        // IA: 0 = no slide, 1 = arytenoid bodies touching
+  d.chink = 1 - d.iaClose;                                 // gap between the arytenoids (posterior chink)
   d.tilt = 16 * Math.pow(p, 0.9) * (1 - 0.25 * x);         // CT tilt in degrees; TA takes part of the work in M1
   d.act = {
     ct: clamp(0.08 + 0.9 * p * (1 - 0.3 * x)),
     ta: x,
     lca: clamp(1.15 * y - 0.12),
-    ia: clamp((y - 0.22) / 0.7),
+    ia: clamp((y - 0.35) / 0.55),
     pca: clamp((0.38 - y) / 0.38)
   };
   // vocal process half-gap target (mm from midline)
-  d.vpGap = y < 0.25 ? lerp(7, 2.2, y / 0.25) : y < 0.6 ? lerp(2.2, 0.15, (y - 0.25) / 0.35) : lerp(0.15, 0, (y - 0.6) / 0.4);
-  d.glide = 1.3 * smooth(0.2, 0.8, y);                     // IA slides the arytenoids together
+  // LCA: rotation brings the vocal processes in (membranous glottis closed by about y 0.55)
+  d.vpGap = y < 0.25 ? lerp(7, 2.2, y / 0.25) : y < 0.55 ? lerp(2.2, 0.15, (y - 0.25) / 0.3) : lerp(0.15, 0, (y - 0.55) / 0.45);
   d.taPull = 0.9 * x;                                      // TA pulls the arytenoids forward (shortens the fold)
   d.bulge = 0.9 * x;                                       // TA medializes the membranous fold
   d.thick = (1.4 + 1.8 * x) * (1 - 0.35 * p);              // vibrating thickness, mm
@@ -296,7 +297,7 @@ function derive() {
   d.cq = d.voiced * clamp(0.18 + 0.28 * x + 0.16 * clamp((y - 0.5) / 0.5) - 0.12 * d.chink, 0.05, 0.7);
   d.amp = d.voiced * (0.7 + 0.35 * (1 - x)) * (1 - 0.3 * p); // vibration amplitude, mm
   d.reg = x >= 0.5 ? "M1" : "M2";
-  d.glot = y < 0.25 ? "Open" : y < 0.5 ? "Breathy" : y < 0.86 ? "Closed" : "Pressed";
+  d.glot = y < 0.25 ? "Open" : y < 0.5 ? "Breathy" : y < 0.8 ? "Back gap" : y < 0.92 ? "Closed" : "Pressed";
   // sound
   d.sigmaMs = 0.34 - 0.18 * x - 0.1 * clamp((y - 0.3) / 0.7);   // closure pulse width (ms): narrower = brighter
   d.pulse = d.voiced * (0.45 + 0.3 * x + 0.35 * clamp((y - 0.3) / 0.7));
@@ -315,19 +316,23 @@ host.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0f141c);
 const camera = new THREE.PerspectiveCamera(35, 1, 1, 2000);
-const TARGET = new THREE.Vector3(0, 4, -1);
+const TARGET = new THREE.Vector3(0, 7, -1);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(TARGET);
 controls.enableDamping = true;
 controls.minDistance = 40; controls.maxDistance = 320;
 
 scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x3a2a2a, 1.1));
-const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(60, 90, 120); scene.add(key);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(60, 90, 120); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffe8d8, 0.6); fill.position.set(-40, -60, 90); scene.add(fill);
 const rim = new THREE.DirectionalLight(0xbcd2ff, 0.7); rim.position.set(-80, 40, -100); scene.add(rim);
 
-/* geometry helper: a thin shell from a parametric outer surface, with crisp edges */
+/* ---------- geometry helpers ---------- */
+const sm = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+// a thin shell from a parametric outer surface; thickness can vary (thinner toward the edges reads as a rounded edge)
 function shellGeometry(nu, nv, f, thick, closedU = false) {
-  const P = [], N = [];
+  const P = [], N = [], TK = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
   const e = 1e-3;
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -335,13 +340,12 @@ function shellGeometry(nu, nv, f, thick, closedU = false) {
     const p = new THREE.Vector3(...f(u, v));
     a.set(...f(Math.min(1, u + e), v)); b.set(...f(Math.max(0, u - e), v));
     c.set(...f(u, Math.min(1, v + e))); d.set(...f(u, Math.max(0, v - e)));
-    const du = a.sub(b), dv = c.sub(d);
-    const n = new THREE.Vector3().crossVectors(du, dv).normalize();
-    P.push(p); N.push(n);
+    const n = new THREE.Vector3().crossVectors(a.sub(b), c.sub(d)).normalize();
+    P.push(p); N.push(n); TK.push(typeof thick === "function" ? thick(u, v) : thick);
   }
   const idx = (i, j) => j * (nu + 1) + i;
   const pos = [], ind = [];
-  const addPatch = (pts, w, h, flip) => {       // pts: array of rows (h+1) x (w+1)
+  const addPatch = (pts, w, h, flip) => {
     const base = pos.length / 3;
     for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) { const p = pts[j][i]; pos.push(p.x, p.y, p.z); }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -352,15 +356,13 @@ function shellGeometry(nu, nv, f, thick, closedU = false) {
   const outer = [], inner = [];
   for (let j = 0; j <= nv; j++) {
     const ro = [], ri = [];
-    for (let i = 0; i <= nu; i++) { const p = P[idx(i, j)], n = N[idx(i, j)]; ro.push(p); ri.push(p.clone().addScaledVector(n, -thick)); }
+    for (let i = 0; i <= nu; i++) { const k = idx(i, j); ro.push(P[k]); ri.push(P[k].clone().addScaledVector(N[k], -TK[k])); }
     outer.push(ro); inner.push(ri);
   }
   addPatch(outer, nu, nv, false);
   addPatch(inner, nu, nv, true);
-  // edges
-  const edgeRow = (j) => [outer[j], inner[j]];
-  addPatch(edgeRow(0), nu, 1, false);
-  addPatch(edgeRow(nv), nu, 1, true);
+  addPatch([outer[0], inner[0]], nu, 1, false);
+  addPatch([outer[nv], inner[nv]], nu, 1, true);
   if (!closedU) {
     const colO = (i) => outer.map((r) => r[i]), colI = (i) => inner.map((r) => r[i]);
     addPatch([colO(0), colI(0)], nv, 1, true);
@@ -372,110 +374,226 @@ function shellGeometry(nu, nv, f, thick, closedU = false) {
   g.computeVertexNormals();
   return g;
 }
+// sweep an oval cross-section along a curve; prof(t) gives [half-width, half-height]
+function sweepGeometry(curve, n, m, prof, upHint = new THREE.Vector3(0, 1, 0)) {
+  const pos = [], ind = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, p = curve.getPoint(t), T = curve.getTangent(t);
+    const U = upHint.clone().addScaledVector(T, -upHint.dot(T)).normalize(), S = new THREE.Vector3().crossVectors(T, U);
+    const [a, b] = prof(t);
+    for (let j = 0; j < m; j++) {
+      const ang = 2 * Math.PI * j / m;
+      const q = p.clone().addScaledVector(S, a * Math.cos(ang)).addScaledVector(U, b * Math.sin(ang));
+      pos.push(q.x, q.y, q.z);
+    }
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    const A = i * m + j, B = i * m + (j + 1) % m, C = A + m, D = B + m;
+    ind.push(A, C, B, B, C, D);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(ind); g.computeVertexNormals();
+  return g;
+}
+// a smooth solid lofted from outlines stacked by height: pt(phi, h) -> [x, y, z]
+function loftGeometry(nphi, nh, pt) {
+  const pos = [], ind = [];
+  for (let j = 0; j <= nh; j++) for (let i = 0; i < nphi; i++) pos.push(...pt(-Math.PI + 2 * Math.PI * i / nphi, j / nh));
+  for (let j = 0; j < nh; j++) for (let i = 0; i < nphi; i++) {
+    const A = j * nphi + i, B = j * nphi + (i + 1) % nphi, C = A + nphi, D = B + nphi;
+    ind.push(A, B, C, B, D, C);
+  }
+  const avg = (j) => { let x = 0, y = 0, z = 0; for (let i = 0; i < nphi; i++) { const k = (j * nphi + i) * 3; x += pos[k]; y += pos[k + 1]; z += pos[k + 2]; } return [x / nphi, y / nphi, z / nphi]; };
+  const cb = pos.length / 3; pos.push(...avg(0));
+  const ct = pos.length / 3; const top = avg(nh); pos.push(top[0], top[1] + 0.25, top[2]);
+  for (let i = 0; i < nphi; i++) { ind.push(cb, (i + 1) % nphi, i); ind.push(ct, nh * nphi + i, nh * nphi + (i + 1) % nphi); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(ind); g.computeVertexNormals();
+  return g;
+}
 
-const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.0, side: THREE.DoubleSide, ...opts });
-const CART = 0xd6e2ea, BONE = 0xe9dcbc;
+const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.0, side: THREE.DoubleSide, ...opts });
+const cartMat = (opts = {}) => new THREE.MeshPhysicalMaterial({ color: 0xd2dee6, roughness: 0.42, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.45, sheen: 0.4, sheenColor: new THREE.Color(0x9fb4c4), side: THREE.DoubleSide, ...opts });
+const BONE = 0xe6d6b0;
 
-/* ---------- cricoid: a signet ring, low in front, tall at the back ---------- */
+/* ---------- cricoid: signet ring, low arch in front, broad tall plate (lamina) at the back ---------- */
 const CRIC = { rx: 11.5, rz: 12.5, zc: -1, yb: -22 };
-const cricH = (th) => 6 + 17 * Math.pow((1 - Math.cos(th)) / 2, 2.5);
-const cricOuter = (th, y) => [CRIC.rx * Math.sin(th), y, CRIC.zc + CRIC.rz * Math.cos(th)];
-const cricoidMat = mat(CART);
+const cricH = (th) => 5.5 + 17.5 * Math.pow((1 - Math.cos(th)) / 2, 2.3) - 1.2 * Math.exp(-Math.pow((th - Math.PI) / 0.18, 2));
+const cricXZ = (th) => { const c = Math.cos(th); return [CRIC.rx * Math.sin(th) * (1 + 0.12 * Math.max(0, -c)), CRIC.zc + CRIC.rz * c * (c < 0 ? 0.92 : 1)]; };
+const cricOuter = (th, y) => { const [x, z] = cricXZ(th); return [x, y, z]; };
+const cricoidMat = cartMat();
 const cricoid = new THREE.Mesh(
-  shellGeometry(96, 10, (u, v) => { const th = u * Math.PI * 2; return cricOuter(th, CRIC.yb + v * cricH(th)); }, 2.6, true),
+  shellGeometry(120, 14, (u, v) => {
+    const th = u * Math.PI * 2, [x, z] = cricXZ(th), back = Math.max(0, -Math.cos(th));
+    // median ridge and the two hollows where the PCA muscles lie, on the back of the lamina
+    const dth = Math.abs(((th - Math.PI + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+    const bump = back > 0.5 ? Math.sqrt(v) * (0.9 * Math.exp(-Math.pow(dth / 0.09, 2)) - 0.7 * Math.exp(-Math.pow((dth - 0.38) / 0.16, 2))) : 0;
+    const rr = Math.hypot(x, z - CRIC.zc) || 1;
+    return [x + bump * x / rr, CRIC.yb + v * cricH(th), z + bump * (z - CRIC.zc) / rr];
+  }, (u, v) => (2.4 + 1.6 * Math.max(0, -Math.cos(u * Math.PI * 2))) * (0.45 + 0.55 * Math.sqrt(Math.sin(Math.PI * v))), true),
   cricoidMat);
 scene.add(cricoid);
 
 /* trachea rings for orientation (not labeled) */
 const trMat = mat(0x8fa0ad, { transparent: true, opacity: 0.18, depthWrite: false });
 for (let k = 0; k < 2; k++) {
-  const t = new THREE.Mesh(new THREE.TorusGeometry(11.2, 1.2, 8, 48), trMat);
-  t.rotation.x = Math.PI / 2; t.position.set(0, -26.5 - k * 5.5, -1); t.scale.set(1, 1.08, 1); scene.add(t);
+  const t = new THREE.Mesh(new THREE.TorusGeometry(11.2, 1.3, 10, 56), trMat);
+  t.rotation.x = Math.PI / 2; t.position.set(0, -26.5 - k * 5.5, -1); t.scale.set(1, 1.08, 0.7); scene.add(t);
 }
 
 /* ---------- thyroid: two laminae meeting at the front angle; tilts on the cricothyroid joints ---------- */
 const PIVOT = new THREE.Vector3(0, -15, -6);            // line through the two cricothyroid joints
-const thyTop = (U) => 17 - 7 * Math.exp(-Math.pow(U / 0.09, 2)) - 2 * Math.abs(U);
-const thyBot = (U) => -11 - 1.6 * Math.sin(Math.PI * Math.abs(U));
 const TW = 21, TD = 25;   // half width and front-to-back depth of the thyroid (mm)
-const thyOuter = (U, y) => [TW * U, y, 13.5 - TD * (Math.sqrt(U * U + 0.003) - Math.sqrt(0.003))];
+const thyTop = (U) => { const a = Math.abs(U); return a < 0.4 ? 7 + 11.5 * Math.pow(Math.sin(Math.PI / 2 * a / 0.4), 1.4) : 18.5 - 6 * sm((a - 0.4) / 0.6); };
+const thyBot = (U) => { const a = Math.abs(U); return -10 - 1.8 * sm(a / 0.15) - 0.9 * Math.exp(-Math.pow((a - 0.55) / 0.14, 2)) + 0.5 * sm((a - 0.75) / 0.25); };
+// outer surface point from (U across, v up); the laminae flare toward the top and bulge a little outward
+function thyAt(U, v) {
+  const a = Math.abs(U), y = lerp(thyBot(U), thyTop(U), v), e = 0.0012 + 0.004 * (1 - v);
+  const x = TW * U * (0.8 + 0.25 * v);
+  let z = 13.5 - TD * (Math.sqrt(U * U + e) - Math.sqrt(e)) + 1.0 * Math.sin(Math.PI * a);
+  // oblique line: a low ridge from the superior tubercle down to the inferior tubercle
+  const px = a * TW, x0 = 0.84 * TW, y0 = 13, x1 = 0.52 * TW, y1 = -11.5;
+  const L2 = (x1 - x0) ** 2 + (y1 - y0) ** 2, tt = clamp(((px - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / L2);
+  const dist = Math.hypot(px - (x0 + tt * (x1 - x0)), y - (y0 + tt * (y1 - y0)));
+  const ridge = 0.9 * Math.exp(-Math.pow(dist / 1.3, 2));
+  const nx = Math.sign(U) * TD, nz = TW, nn = Math.hypot(nx, nz);
+  return [x + ridge * nx / nn, y, z + ridge * nz / nn];
+}
+const thyOuter = (U, y) => { const v = clamp((y - thyBot(U)) / (thyTop(U) - thyBot(U))); return thyAt(U, v); };
 const thyGroup = new THREE.Group(); thyGroup.position.copy(PIVOT); scene.add(thyGroup);
-const thyroidMat = mat(CART, { transparent: true, opacity: 0.55, depthWrite: false });
+const thyroidMat = cartMat({ transparent: true, opacity: 0.55, depthWrite: false });
 const thyroid = new THREE.Mesh(
-  shellGeometry(80, 18, (u, v) => { const U = 2 * u - 1; return thyOuter(U, lerp(thyBot(U), thyTop(U), v)); }, 2.0),
+  shellGeometry(110, 24, (u, v) => thyAt(2 * u - 1, v), (u, v) => 2.3 * (0.3 + 0.7 * Math.pow(Math.sin(Math.PI * u) * Math.sin(Math.PI * v), 0.3))),
   thyroidMat);
 thyroid.position.copy(PIVOT).negate(); thyroid.renderOrder = 5;
 thyGroup.add(thyroid);
 const hornMeshes = [];
 for (const s of [-1, 1]) {
-  const sup = new THREE.CatmullRomCurve3([new THREE.Vector3(20.4 * s, 14.5, -10.8), new THREE.Vector3(20.2 * s, 21, -12), new THREE.Vector3(19 * s, 27, -13.5)]);
-  const inf = new THREE.CatmullRomCurve3([new THREE.Vector3(20.4 * s, -11.8, -10.8), new THREE.Vector3(16.5 * s, -14, -8), new THREE.Vector3(12.3 * s, -15, -6)]);
-  for (const [c, r] of [[sup, 1.4], [inf, 1.8]]) {
-    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 16, r, 10, false), thyroidMat);
-    m.position.copy(PIVOT).negate(); m.renderOrder = 5; thyGroup.add(m); hornMeshes.push(m);
+  const top = new THREE.Vector3(...thyAt(s, 1)), bot = new THREE.Vector3(...thyAt(s, 0));
+  const sup = new THREE.CatmullRomCurve3([top.clone().add(new THREE.Vector3(-0.8 * s, -1.5, 0.3)), new THREE.Vector3(21.6 * s, 18.5, -11.6), new THREE.Vector3(21.2 * s, 24, -12.6), new THREE.Vector3(20.4 * s, 28.5, -13.4)]);
+  const inf = new THREE.CatmullRomCurve3([bot.clone().add(new THREE.Vector3(-0.8 * s, 1.2, 0.3)), new THREE.Vector3(15.6 * s, -13.4, -9), new THREE.Vector3(13.6 * s, -14.8, -7), new THREE.Vector3(12.4 * s, -15.2, -6.2)]);
+  const parts = [
+    sweepGeometry(sup, 24, 14, (t) => [lerp(1.5, 0.9, t), lerp(1.1, 0.9, t)]),
+    sweepGeometry(inf, 20, 14, (t) => [lerp(1.4, 1.2, t), lerp(1.8, 1.3, t)]),
+  ];
+  const knob = new THREE.SphereGeometry(1.25, 16, 12); knob.translate(20.3 * s, 29.2, -13.5);
+  for (const g of [...parts, knob]) {
+    const m = new THREE.Mesh(g, thyroidMat); m.position.copy(PIVOT).negate(); m.renderOrder = 5; thyGroup.add(m); hornMeshes.push(m);
   }
 }
 const thyPt = (x, y, z) => thyGroup.localToWorld(new THREE.Vector3(x, y, z).sub(PIVOT));
 
-/* ---------- epiglottis: rides with the thyroid (attached inside its angle) ---------- */
-const epiMat = mat(0xe6d8a8, { transparent: true, opacity: 1 });
-const epiW = (v) => 1.2 + 8 * Math.pow(Math.sin(Math.PI * v), 0.6) * Math.min(1, v * 3);
+/* ---------- epiglottis: spoon-shaped leaf on a narrow stalk, attached inside the thyroid angle ---------- */
+const epiMat = cartMat({ color: 0xe8dcae, sheenColor: new THREE.Color(0xc8b98a), transparent: true, opacity: 1 });
+const epiW = (v) => 1.0 + 8.2 * Math.pow(Math.max(0, 1 - Math.pow((v - 0.6) / 0.4, 2)), 0.6);
 const epiglottis = new THREE.Mesh(
-  shellGeometry(24, 30, (u, v) => { const U = 2 * u - 1; return [U * epiW(v), 6 + 28 * v, 10.6 - 4 * v - 9 * v * v + 2.5 * U * U]; }, 1.2),
+  shellGeometry(30, 44, (u, v) => { const U = 2 * u - 1, w = epiW(v); return [U * w, 5 + 35 * v, 10.6 - 4 * v - 12 * v * v + 3.0 * U * U * (w / 9)]; },
+    (u) => 1.2 * (0.35 + 0.65 * Math.sqrt(Math.sin(Math.PI * u)))),
   epiMat);
 epiglottis.position.copy(PIVOT).negate(); thyGroup.add(epiglottis);
 
-/* ---------- hyoid (bone) ---------- */
-const hyoidMat = mat(BONE);
-const hyCurve = new THREE.CatmullRomCurve3([[-21, 30, -13], [-19, 31, -3], [-13, 32, 8], [0, 32.5, 13.5], [13, 32, 8], [19, 31, -3], [21, 30, -13]].map((p) => new THREE.Vector3(...p)));
-const hyoid = new THREE.Mesh(new THREE.TubeGeometry(hyCurve, 64, 2.1, 12, false), hyoidMat);
-scene.add(hyoid);
+/* ---------- hyoid (bone): flattened body in front, greater horns tapering back to knobs, small lesser horns ---------- */
+const hyoidMat = mat(BONE, { roughness: 0.6 });
+const hyoid = new THREE.Group(); scene.add(hyoid);
+const hyoidMeshes = [];
+{
+  const pts = [[-21, 35.5, -16.5], [-20.4, 34, -9], [-17.5, 32.6, 0], [-11, 32, 8.5], [0, 32, 12.5], [11, 32, 8.5], [17.5, 32.6, 0], [20.4, 34, -9], [21, 35.5, -16.5]];
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  const body = sweepGeometry(curve, 90, 16, (t) => {
+    const dd = Math.abs(t - 0.5) * 2, k = sm((dd - 0.32) / 0.3);
+    return [lerp(1.7, 1.2, k), lerp(3.4, 1.4, k)];
+  });
+  hyoidMeshes.push(new THREE.Mesh(body, hyoidMat));
+  for (const s of [-1, 1]) {
+    const knob = new THREE.SphereGeometry(1.8, 18, 14); knob.scale(1, 0.9, 1.2); knob.translate(21 * s, 35.6, -16.8);
+    const lesser = new THREE.ConeGeometry(1.2, 4.5, 12); lesser.rotateX(-0.6); lesser.translate(11.5 * s, 36.6, 6.6);
+    hyoidMeshes.push(new THREE.Mesh(knob, hyoidMat), new THREE.Mesh(lesser, hyoidMat));
+  }
+  hyoidMeshes.forEach((m) => hyoid.add(m));
+}
 
-/* ---------- arytenoids: rock and glide on the cricoid's upper back rim ---------- */
+/* ---------- arytenoids: smooth three-sided pyramids; rock and glide on the cricoid's upper back rim ---------- */
 const ARY_BASE = new THREE.Vector3(5.8, -1.6, -10.5);
-const ARY_PTS = { vp: [-2.0, 1.5, 6.0], mp: [5.0, 0.3, -1.5], apex: [-1.5, 13, -3.5] };
-const aryLocal = [[-2.0, 1.5, 6.0], [5.0, 0.3, -1.5], [-2.5, 0, -3.0], [2.0, 0, -3.5], [0.5, 0, 2.5], [-1.5, 13, -3.5], [-0.5, 6, 1.5], [-2.8, 6, -2.0], [2.2, 5, -2.5], [1.0, 1.5, 3.0]];
-const arytenoidMat = mat(CART);
+const ARY_H = 15, PHI_V = -0.2, PHI_M = 2.2;
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const lobe = (dphi, w) => Math.exp(-Math.pow(wrapA(dphi) / w, 2));
+// outline radius at angle phi (0 = forward, negative = medial) and height h (0 base to 1 apex), for the +x side
+function aryR(phi, h) {
+  const base = 0.5 + 2.8 * Math.pow(1 - h, 0.9);
+  const vp = 3.8 * Math.exp(-Math.pow(h / 0.13, 2)) * lobe(phi - PHI_V, 0.3);      // vocal process: forward, pointed
+  const mp = 2.6 * Math.exp(-Math.pow(h / 0.22, 2)) * lobe(phi - PHI_M, 0.55);     // muscular process: out and back, rounded
+  const flat = 1 - 0.28 * lobe(phi + 1.57, 0.7);                                   // flat medial face
+  return (base + vp + mp) * flat;
+}
+function aryPoint(phi, h) {
+  const r = aryR(phi, h), cx = -1.0 * h * h, cz = -3.2 * Math.pow(h, 2.2);       // apex curls back and in
+  return [cx + r * Math.sin(phi), h * ARY_H, cz + r * Math.cos(phi)];
+}
+const ARY_PTS = { vp: aryPoint(PHI_V, 0.04), mp: aryPoint(PHI_M, 0.08), apex: aryPoint(0, 1) };
+ARY_PTS.vp[1] += 0.3;
+const arytenoidMat = cartMat();
 const aryGroups = {};
 for (const s of [-1, 1]) {
   const g = new THREE.Group(); scene.add(g);
-  const pts = aryLocal.map(([x, y, z]) => new THREE.Vector3(x * s, y, z));
-  const m = new THREE.Mesh(new ConvexGeometry(pts), arytenoidMat);
+  const geo = loftGeometry(64, 30, (phi, h) => aryPoint(phi, h));
+  if (s < 0) { geo.scale(-1, 1, 1); geo.index.array.reverse(); geo.computeVertexNormals(); }
+  const m = new THREE.Mesh(geo, arytenoidMat);
   g.add(m);
   aryGroups[s] = { group: g, mesh: m };
 }
 // local point on side s (local x given for the +x side, medial is -x)
 const aryPt = (s, [x, y, z]) => aryGroups[s].group.localToWorld(new THREE.Vector3(x * s, y, z));
+const ARY_MEDIAL = [];
+for (const ph of [-2.5, -2.0, -1.5, -1.0]) for (const h of [0.08, 0.35, 0.6, 0.85]) ARY_MEDIAL.push(aryPoint(ph, h));
+const rotLocalX = ([x, , z], r) => x * Math.cos(r) - z * Math.sin(r);
+function rotFor(vpGap, G) {
+  // rotation (LCA/PCA) that puts the vocal process tip at the target half-gap, for a given slide G
+  const target = vpGap - (ARY_BASE.x - G);
+  let lo = -0.9, hi = 0.9;
+  for (let k = 0; k < 40; k++) {
+    const r = (lo + hi) / 2;
+    if (rotLocalX(ARY_PTS.vp, r) > target) lo = r; else hi = r;
+  }
+  return (lo + hi) / 2;
+}
+function bodyGap(vpGap, G) {
+  // half-gap between the arytenoid bodies (mm from midline) after rotating and sliding
+  const r = rotFor(vpGap, G);
+  return ARY_BASE.x - G + Math.min(...ARY_MEDIAL.map((p) => rotLocalX(p, r)));
+}
 function placeArytenoids(d) {
+  // IA slides the bodies toward each other until they touch; the rotation adjusts so the vocal processes stay put
+  const gap0 = bodyGap(d.vpGap, 0);
+  const target = lerp(gap0, 0.08, d.iaClose);
+  let lo = 0, hi = 6;
+  for (let k = 0; k < 40; k++) { const G = (lo + hi) / 2; if (bodyGap(d.vpGap, G) > target) lo = G; else hi = G; }
+  d.glide = (lo + hi) / 2;
+  d.bodyGap = 2 * Math.max(0, bodyGap(d.vpGap, d.glide));
+  const rho = rotFor(d.vpGap, d.glide);
   for (const s of [-1, 1]) {
     const g = aryGroups[s].group;
-    // find the rotation that puts the vocal process tip at the target half-gap
-    const target = d.vpGap - (ARY_BASE.x - d.glide);
-    let lo = -0.9, hi = 0.7;
-    for (let k = 0; k < 40; k++) {
-      const r = (lo + hi) / 2;
-      const xx = ARY_PTS.vp[0] * Math.cos(r) - ARY_PTS.vp[2] * Math.sin(r);
-      if (xx > target) lo = r; else hi = r;
-    }
-    const rho = (lo + hi) / 2;
     g.position.set(s * (ARY_BASE.x - d.glide), ARY_BASE.y, ARY_BASE.z + d.taPull);
     g.rotation.set(0, -s * rho, 0);
     g.updateMatrixWorld(true);
-    d["rho" + s] = rho;
   }
 }
 
 /* ---------- joints ---------- */
 const jointMat = mat(0x5aa9ef, { emissive: 0x0d2a44 });
-const ctJoints = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.7, 16, 12), jointMat); m.position.set(12.3 * s, -15, -6); scene.add(m); return m; });
+const ctJoints = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), jointMat); m.position.set(12.0 * s, -15.2, -6.2); scene.add(m); return m; });
 const caJointMat = mat(0x5aa9ef, { emissive: 0x0d2a44 });
-const caJoints = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), caJointMat); m.position.set(0, -0.3, -0.8); aryGroups[s].group.add(m); return m; });
+const caJoints = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), caJointMat); m.position.set(0.8, -0.2, -0.8); aryGroups[s].group.add(m); return m; });
 
-/* ---------- vocal folds (rebuilt every frame) ---------- */
-const NS = 28, RING = 5;
-const foldMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
+/* ---------- vocal folds (rebuilt every frame): rounded medial edge, underside sloping down and out ---------- */
+const NS = 28, RING = 8;
+const foldMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide });
 const folds = {};
-const COL = [new THREE.Color(0xf2c230), new THREE.Color(0xe8955a), new THREE.Color(0xb03a2e), new THREE.Color(0xb03a2e), new THREE.Color(0xe8955a)];
+const C_COVER = new THREE.Color(0xe8955a), C_LIG = new THREE.Color(0xf2c230), C_BODY = new THREE.Color(0xb03a2e);
+// ring order: lateral top, top middle, top near edge, upper edge (ligament), medial middle, lower edge, underside, lateral bottom
+const COL = [C_BODY, C_COVER, C_COVER, C_LIG, C_COVER, C_COVER, C_COVER, C_BODY];
+const LIG_R = 3;
 for (const s of [-1, 1]) {
   const g = new THREE.BufferGeometry();
   const pos = new Float32Array((NS + 1) * RING * 3 + 2 * 3), col = new Float32Array(pos.length);
@@ -497,7 +615,7 @@ for (const s of [-1, 1]) {
   folds[s] = { mesh: m, geo: g, line };
 }
 // thyroid inner half-width at a given z (rest position), so the folds stay inside the cartilage
-const thyInnerHalf = (z) => clamp(TW * (11.3 - z) / TD, 0.6, 10);
+const thyInnerHalf = (z) => clamp(TW * 0.88 * (11.3 - z) / TD, 0.6, 10);
 let commissure = new THREE.Vector3(), vpW = { 1: new THREE.Vector3(), "-1": new THREE.Vector3() };
 function medialOffset(s01, theta, phaseShift, d) {
   // displacement of the medial edge (mm, + is lateral/open) at a point along the fold
@@ -519,16 +637,21 @@ function buildFolds(d, theta) {
       const rest = Math.abs(L.x) - d.bulge * Math.pow(Math.sin(Math.PI * t), 0.8) * (t < 0.95 ? 1 : 0);
       const xu = Math.max(0.03, rest + medialOffset(t, theta, vpd, d));
       const xl = Math.max(0.03, rest + medialOffset(t, theta, 0, d));
-      const lat = Math.max(Math.max(xu, xl) + 0.8, Math.min(7, thyInnerHalf(L.z)));
-      const T = d.thick;
-      const ring = [[xu, 0], [xl, -T], [lat, -T - 3.5], [lat, 1.0], [(xu + lat) / 2, 0.7]];
+      const Lr = thyGroup.worldToLocal(L.clone()).add(PIVOT);   // where this point sits on the thyroid's own frame
+      const wall = Math.min(7, thyInnerHalf(Lr.z));
+      const lat = Math.max(Math.max(xu, xl) + 0.8, Math.min(wall, Math.max(xu, xl) + 3.2));   // TA fills the rest out to the thyroid
+      const T = d.thick, k = d.thin, taper = Math.pow(Math.sin(Math.PI * clamp(t * 1.02)), 0.25);
+      const ring = [
+        [lat, 0.9 * k], [(xu + lat) * 0.5 + 0.4, 0.75 * k], [xu + 0.45, 0.25], [xu, -0.25],
+        [(xu + xl) / 2 - 0.05, -T / 2], [xl + 0.1, -T + 0.15], [xl + 0.9, -T - 0.9 * k], [lat, -T - 3.6 * k]
+      ];
       for (let r = 0; r < RING; r++) {
-        const k = (i * RING + r) * 3;
-        pos[k] = s * ring[r][0]; pos[k + 1] = L.y + ring[r][1]; pos[k + 2] = L.z;
+        const kk = (i * RING + r) * 3;
+        const yy = ring[r][1] * (0.35 + 0.65 * taper);
+        pos[kk] = s * ring[r][0]; pos[kk + 1] = L.y + yy; pos[kk + 2] = L.z;
       }
-      lp[i * 3] = s * xu; lp[i * 3 + 1] = L.y + 0.05; lp[i * 3 + 2] = L.z;
+      lp[i * 3] = s * xu; lp[i * 3 + 1] = L.y - 0.2; lp[i * 3 + 2] = L.z;
     }
-    // caps
     const capF = (NS + 1) * RING;
     let cx = 0, cy = 0, cz = 0, bx = 0, by = 0, bz = 0;
     for (let r = 0; r < RING; r++) { cx += pos[r * 3]; cy += pos[r * 3 + 1]; cz += pos[r * 3 + 2]; const k = (NS * RING + r) * 3; bx += pos[k]; by += pos[k + 1]; bz += pos[k + 2]; }
@@ -543,82 +666,115 @@ const memLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THR
 const carLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x5aa9ef }));
 memLine.visible = carLine.visible = false; scene.add(memLine, carLine);
 
-/* ---------- muscles: bundles of fibers between attachment points ---------- */
+/* ---------- muscles: fibrous sheets stretched between their attachments, with a belly that swells with activity ---------- */
 const MUS = {
-  ct: { color: 0xd0473b, r: 1.15 },
-  ta: { color: 0x9e2a2a, r: 1.2 },
-  lca: { color: 0xe0773a, r: 1.15 },
-  ia: { color: 0xc4567f, r: 1.1 },
-  pca: { color: 0x9a4bb0, r: 1.5 }
+  ct: { color: 0xc8433a }, ta: { color: 0xa32d2d }, lca: { color: 0xd86a3a }, ia: { color: 0xc0567c }, pca: { color: 0x9a4bb0 }
 };
-for (const k in MUS) MUS[k].mat = mat(MUS[k].color, { emissive: 0x000000 });
-const fiberGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false);
-const fibers = [];
+for (const k in MUS) MUS[k].mat = new THREE.MeshStandardMaterial({ color: MUS[k].color, vertexColors: true, roughness: 0.55, side: THREE.DoubleSide, emissive: 0x000000 });
 const musGroup = new THREE.Group(); scene.add(musGroup);
-function fiber(key, a, b, rs = 1) {
-  const m = new THREE.Mesh(fiberGeo, MUS[key].mat); m.userData.part = key; musGroup.add(m);
-  fibers.push({ key, a, b, rs, m });
+const sheets = [];
+const FIB = 16, SEG = 12;
+function resample(arr, n) {
+  // spread n points evenly along a polyline
+  if (arr.length === 1) return Array.from({ length: n }, () => arr[0].clone());
+  const L = [0]; for (let i = 1; i < arr.length; i++) L.push(L[i - 1] + arr[i].distanceTo(arr[i - 1]));
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const t = L[L.length - 1] * k / (n - 1); let i = 1; while (i < arr.length - 1 && L[i] < t) i++;
+    const f = (t - L[i - 1]) / ((L[i] - L[i - 1]) || 1); out.push(new THREE.Vector3().lerpVectors(arr[i - 1], arr[i], clamp(f)));
+  }
+  return out;
 }
-const cric = (th, dy = 0, out = 0.6) => () => { const [x, , z] = cricOuter(th, 0); const k = 1 + out / CRIC.rx; return new THREE.Vector3(x * k, CRIC.yb + cricH(th) + dy, CRIC.zc + (z - CRIC.zc) * k); };
-const cricBack = (x, y) => () => new THREE.Vector3(x, y, CRIC.zc - CRIC.rz * Math.sqrt(1 - Math.pow(x / CRIC.rx, 2)) - 0.6);
-for (const s of [-1, 1]) {
-  // CT: front of the cricoid arch up and back to the lower border of the thyroid
-  [[0.18, 0.16], [0.34, 0.3], [0.5, 0.44], [0.68, 0.58], [0.86, 0.71], [1.02, 0.82], [1.16, 0.92]].forEach(([th, U]) => {
-    const t = s * th;
-    fiber("ct", cric(t, -3, 0.8), () => thyPt(...(() => { const p = thyOuter(s * U, thyBot(s * U) + 0.8); return [p[0] * 1.02, p[1], p[2] + 0.6]; })()));
-  });
-  // TA: inside the thyroid angle back to the vocal process and side of the arytenoid (lateral to and below the fold)
-  [[-1.2, 0.2, 4.6, -1.5], [0.6, 0.6, 2.4, -2.6], [2.4, 0.4, 0.2, -3.6]].forEach(([ax, ay, az, y0]) => {
-    const xo = 1.2 + 0.7 * (y0 + 4);
-    fiber("ta", () => thyPt(s * xo, y0, 11.0 - xo * TD / TW), () => aryPt(s, [ax, ay - 0.6, az]));
-  });
-  // LCA: upper side rim of the cricoid to the muscular process
-  [1.15, 1.4, 1.65].forEach((th) => fiber("lca", cric(s * th, -0.5, 0.2), () => aryPt(s, [4.6, 0.2, -1.4])));
-  // PCA: back of the cricoid lamina to the muscular process
-  [[2.2, -16], [4.2, -10], [6.8, -14], [8.4, -8]].forEach(([x, y]) => fiber("pca", cricBack(s * x, y), () => aryPt(s, [4.8, 0.0, -2.2]), 1));
+function sheet(key, side, orig, ins, belly, out) {
+  const g = new THREE.BufferGeometry();
+  const pos = new Float32Array(FIB * (SEG + 1) * 3), col = new Float32Array(pos.length), ind = [];
+  for (let k = 0; k < FIB; k++) for (let j = 0; j <= SEG; j++) {
+    const c = 0.8 + 0.2 * (k % 2) - 0.06 * Math.sin(j * 1.3 + k);       // alternating shades read as fibers
+    col.set([c, c, c], (k * (SEG + 1) + j) * 3);
+  }
+  for (let k = 0; k < FIB - 1; k++) for (let j = 0; j < SEG; j++) { const a = k * (SEG + 1) + j, b = a + 1, c = a + SEG + 1, e = c + 1; ind.push(a, c, b, b, c, e); }
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setIndex(ind);
+  const m = new THREE.Mesh(g, MUS[key].mat); m.userData.part = key; musGroup.add(m);
+  const sh = { key, side, orig, ins, belly, out, m, center: new THREE.Vector3() };
+  sheets.push(sh); return sh;
 }
-// IA: transverse fibers between the arytenoids, and oblique fibers crossing in an X
-[3.5, 6.5, 9].forEach((y) => fiber("ia", () => aryPt(1, [-2.0, y, -3.5 + y * 0.02]), () => aryPt(-1, [-2.0, y, -3.5 + y * 0.02])));
-fiber("ia", () => aryPt(1, [2.0, 1.2, -4.0]), () => aryPt(-1, [-1.3, 11.5, -4.2]), 0.8);
-fiber("ia", () => aryPt(-1, [2.0, 1.2, -4.0]), () => aryPt(1, [-1.3, 11.5, -4.2]), 0.8);
-const UP = new THREE.Vector3(0, 1, 0);
-function placeFibers(d) {
-  for (const f of fibers) {
-    const a = f.a(), b = f.b();
-    const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
-    const act = d.act[f.key];
-    const r = MUS[f.key].r * f.rs * (0.7 + 0.55 * act);
-    f.m.position.copy(a).addScaledVector(dir, 0.5);
-    f.m.quaternion.setFromUnitVectors(UP, dir.normalize());
-    f.m.scale.set(r, len, r);
+const awayFromAxis = (p) => new THREE.Vector3(p.x, 0, p.z + 1).normalize();
+function placeMuscles(d) {
+  for (const sh of sheets) {
+    const O = resample(sh.orig(), FIB), I = resample(sh.ins(), FIB);
+    const pos = sh.m.geometry.attributes.position.array;
+    let act = d.act[sh.key], bel = sh.belly * (0.55 + 0.75 * act);
+    if (sh.key === "ta") bel *= Math.pow(d.thin, 1.2);          // stretched TA gets thinner, shortened TA thicker
+    sh.center.set(0, 0, 0);
+    for (let k = 0; k < FIB; k++) {
+      const edge = Math.pow(Math.sin(Math.PI * (k + 0.5) / FIB), 0.6);
+      for (let j = 0; j <= SEG; j++) {
+        const t = j / SEG, p = new THREE.Vector3().lerpVectors(O[k], I[k], t);
+        const dir = sh.out ? sh.out(p) : awayFromAxis(p);
+        p.addScaledVector(dir, bel * edge * Math.sin(Math.PI * t));
+        pos.set([p.x, p.y, p.z], (k * (SEG + 1) + j) * 3);
+        if (j === SEG / 2 && k === FIB >> 1) sh.center.copy(p);
+      }
+    }
+    sh.m.geometry.attributes.position.needsUpdate = true; sh.m.geometry.computeVertexNormals(); sh.m.geometry.computeBoundingSphere();
   }
 }
+// points on the cricoid surface
+const cricRim = (th, dy = 0, out = 0.5) => { const [x, z] = cricXZ(th), r = Math.hypot(x, z - CRIC.zc); return new THREE.Vector3(x * (1 + out / r), CRIC.yb + cricH(th) + dy, CRIC.zc + (z - CRIC.zc) * (1 + out / r)); };
+const cricBackZ = (x) => { // outer z of the lamina at a given x (back of the cricoid)
+  let lo = Math.PI / 2, hi = Math.PI; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (cricXZ(m)[0] > Math.abs(x)) lo = m; else hi = m; } return cricXZ((lo + hi) / 2)[1];
+};
+// a point just outside the thyroid surface, moving with the thyroid
+const thyOut = (U, v, out = 0.5) => { const p = new THREE.Vector3(...thyAt(U, v)); const n = new THREE.Vector3(Math.sign(U) * TD, 0, TW).normalize(); if (Math.abs(U) < 0.05) n.set(0, 0, 1); return thyPt(...p.addScaledVector(n, out).toArray()); };
+const aryOut = (s, phi, h, out = 0.3) => { const p = aryPoint(phi, h), r = aryR(phi, h); return aryPt(s, [p[0] + out * Math.sin(phi), p[1], p[2] + out * Math.cos(phi)]); };
+for (const s of [-1, 1]) {
+  // CT, straight part: front of the cricoid arch up to the lower border of the thyroid
+  sheet("ct", s, () => [0.1, 0.24, 0.38, 0.5].map((th) => cricRim(s * th, -0.8, 0.6)), () => [0.08, 0.2, 0.32, 0.42].map((U) => thyOut(s * U, 0.03, 0.6)), 1.6);
+  // CT, oblique part: side of the arch back and up toward the inferior horn
+  sheet("ct", s, () => [0.56, 0.72, 0.88, 1.02].map((th) => cricRim(s * th, -0.8, 0.6)), () => [0.5, 0.64, 0.78, 0.9].map((U) => thyOut(s * U, 0.02, 0.6)), 1.5);
+  // TA: inside the thyroid angle, back to the vocal process and the front-side of the arytenoid, lateral to the fold
+  sheet("ta", s, () => [-0.6, -2.0, -3.4, -4.8].map((y) => thyPt(s * (1.1 + 0.25 * (-y)), y, 10.9 - (1.1 + 0.25 * (-y)) * TD / TW)),
+    () => [[PHI_V, 0.06], [0.35, 0.1], [0.9, 0.12], [1.4, 0.12]].map(([ph, h]) => aryOut(s, ph, h, 0.2)), 2.2,
+    (p) => new THREE.Vector3(Math.sign(p.x) || s, -0.35, 0).normalize());
+  // LCA: upper side rim of the cricoid to the front of the muscular process
+  sheet("lca", s, () => [1.05, 1.3, 1.55, 1.75].map((th) => cricRim(s * th, -0.4, 0.3)), () => [[1.75, 0.04], [PHI_M - 0.15, 0.1], [PHI_M, 0.16]].map(([ph, h]) => aryOut(s, ph, h, 0.2)), 1.4,
+    (p) => new THREE.Vector3(Math.sign(p.x) || s, 0.5, 0).normalize());
+  // PCA: fans from the hollow on the back of the cricoid up and out to the muscular process
+  sheet("pca", s, () => [[8.5, -19.5], [5, -20.5], [2.2, -19.5], [1.9, -15], [1.9, -10.5], [2.2, -6.5]].map(([x, y]) => new THREE.Vector3(s * x, y, cricBackZ(x) - 0.4)),
+    () => [[PHI_M - 0.1, 0.02], [PHI_M + 0.2, 0.06], [PHI_M + 0.45, 0.12], [PHI_M + 0.65, 0.18]].map(([ph, h]) => aryOut(s, ph, h, 0.2)), 2.6,
+    () => new THREE.Vector3(0, 0, -1));
+}
+// IA, transverse part: across the backs of the two arytenoids
+sheet("ia", 0, () => [0.12, 0.35, 0.6, 0.78].map((h) => aryOut(1, -2.55, h, 0.15)), () => [0.12, 0.35, 0.6, 0.78].map((h) => aryOut(-1, -2.55, h, 0.15)), 2.0, () => new THREE.Vector3(0, 0, -1));
+// IA, oblique parts: crossing in an X, muscular process of one side to the apex of the other
+for (const s of [-1, 1]) sheet("ia", s, () => [aryOut(s, 2.65, 0.06, 0.6), aryOut(s, 2.9, 0.12, 0.6)], () => [aryOut(-s, -2.7, 0.82, 0.6), aryOut(-s, -2.9, 0.92, 0.6)], 0.8, () => new THREE.Vector3(0, 0, -1));
 
 /* ============================================================
    Parts: names, notes, what each is doing now
    ============================================================ */
+const musCenter = (k) => { const l = sheets.filter((f) => f.key === k); return (l.find((f) => f.side === 0) || l.find((f) => f.side === 1) || l[0]).center.clone(); };
 const PARTS = {
-  hyoid: { name: "Hyoid", grp: "Bone", meshes: [hyoid], anchor: () => new THREE.Vector3(0, 35, 13.5),
+  hyoid: { name: "Hyoid", grp: "Bone", meshes: hyoidMeshes, anchor: () => new THREE.Vector3(0, 37, 12.5),
     note: "U-shaped, above the larynx. The larynx hangs from it, and it connects to the tongue." },
-  thyroid: { name: "Thyroid cartilage", grp: "Cartilage", meshes: [thyroid, ...hornMeshes], anchor: () => thyPt(0, 16, 13.5),
+  thyroid: { name: "Thyroid cartilage", grp: "Cartilage", meshes: [thyroid, ...hornMeshes], anchor: () => thyPt(...thyAt(0.3, 0.9)),
     note: "Largest cartilage, shield-shaped and open at the back. The vocal folds attach inside the front angle. It pivots on the cricoid.",
     now: (d) => `Tilted ${d.tilt.toFixed(1)}° on the cricoid` },
-  cricoid: { name: "Cricoid cartilage", grp: "Cartilage", meshes: [cricoid], anchor: () => new THREE.Vector3(0, -17, 12.5),
+  cricoid: { name: "Cricoid cartilage", grp: "Cartilage", meshes: [cricoid], anchor: () => new THREE.Vector3(0, -19, 12.5),
     note: "A complete ring, low in front and tall at the back, sitting on top of the trachea. The arytenoids sit on its upper back rim." },
   arytenoids: { name: "Arytenoid cartilages", grp: "Cartilage", meshes: [aryGroups[1].mesh, aryGroups[-1].mesh], anchor: () => aryPt(1, ARY_PTS.apex),
     note: "A pair of small pyramids. The vocal process points forward, and the fold attaches there. The muscular process points out to the side and back, where the opening and closing muscles pull. They rock and glide to open and close the folds.",
     now: (d) => `Vocal processes ${(vpW[1].x - vpW[-1].x).toFixed(1)} mm apart` },
-  epiglottis: { name: "Epiglottis", grp: "Cartilage", meshes: [epiglottis], anchor: () => thyPt(0, 33, 0),
+  epiglottis: { name: "Epiglottis", grp: "Cartilage", meshes: [epiglottis], anchor: () => thyPt(0, 37, -3),
     note: "Leaf-shaped and flexible. It folds over the airway when you swallow. Its edges help form the epilarynx collar just above the folds." },
-  ct: { name: "CT (cricothyroid)", grp: "Muscle", mus: true, anchor: () => fibers.find((f) => f.key === "ct").m.position.clone(),
+  ct: { name: "CT (cricothyroid)", grp: "Muscle", mus: true, anchor: () => musCenter("ct"),
     note: "On the outside front. It tilts the thyroid and cricoid toward each other, which lengthens, thins, and stiffens the folds. Main pitch raiser, leading in M2." },
-  ta: { name: "TA (thyroarytenoid)", grp: "Muscle", mus: true, anchor: () => fibers.filter((f) => f.key === "ta")[1].m.position.clone(),
+  ta: { name: "TA (thyroarytenoid)", grp: "Muscle", mus: true, anchor: () => musCenter("ta"),
     note: "Runs from inside the thyroid angle to the vocal process and forms the body of the fold. It shortens and thickens the folds and deepens contact, leading in M1. The inner part is called vocalis." },
-  lca: { name: "LCA (lateral cricoarytenoid)", grp: "Muscle", mus: true, anchor: () => fibers.filter((f) => f.key === "lca")[1].m.position.clone(),
+  lca: { name: "LCA (lateral cricoarytenoid)", grp: "Muscle", mus: true, anchor: () => musCenter("lca"),
     note: "Rotates the arytenoids so the vocal processes swing in, closing the front (membranous) part of the glottis." },
-  ia: { name: "IA (interarytenoid)", grp: "Muscle", mus: true, anchor: () => fibers.filter((f) => f.key === "ia")[1].m.position.clone(),
+  ia: { name: "IA (interarytenoid)", grp: "Muscle", mus: true, anchor: () => musCenter("ia"),
     note: "Slides the arytenoids together, closing the gap at the back." },
-  pca: { name: "PCA (posterior cricoarytenoid)", grp: "Muscle", mus: true, anchor: () => fibers.filter((f) => f.key === "pca")[1].m.position.clone(),
+  pca: { name: "PCA (posterior cricoarytenoid)", grp: "Muscle", mus: true, anchor: () => musCenter("pca"),
     note: "On the back of the cricoid. It rotates the vocal processes out and is the only muscle that opens the folds." },
   folds: { name: "Vocal folds", grp: "Other structures", meshes: [folds[1].mesh, folds[-1].mesh], anchor: () => new THREE.Vector3().lerpVectors(commissure, vpW[1], 0.7).add(new THREE.Vector3(4.5, -1, 0)),
     note: "Layered: the cover on the outside (orange), the vocal ligament (yellow), and the TA as the body (red). The front ends meet inside the thyroid angle; the back ends attach to the vocal processes.",
@@ -628,13 +784,13 @@ const PARTS = {
     now: (d) => `Fold length ${d.len.toFixed(1)} mm, ${d.stretch >= 0 ? "+" : ""}${d.stretch.toFixed(0)}% from the bottom of the range` },
   glottis: { name: "Membranous and cartilaginous glottis", grp: "Other structures", anchor: () => new THREE.Vector3(0, 1.5, (commissure.z + vpW[1].z) / 2),
     note: "The front part (green line) lies between the vibrating folds. The back part (blue line) lies between the vocal processes and arytenoids.",
-    now: (d) => `Gap at the vocal processes ${(vpW[1].x - vpW[-1].x).toFixed(1)} mm` },
+    now: (d) => `Vocal processes ${Math.max(0, vpW[1].x - vpW[-1].x).toFixed(1)} mm apart, arytenoid bodies ${d.bodyGap.toFixed(1)} mm apart` },
   ctjoint: { name: "Cricothyroid joint", grp: "Other structures", meshes: ctJoints, anchor: () => ctJoints[1].position.clone(),
     note: "The pivot for the pitch tilt.", now: (d) => `Tilt ${d.tilt.toFixed(1)}°` },
   cajoint: { name: "Cricoarytenoid joint", grp: "Other structures", meshes: caJoints, anchor: () => caJoints[1].getWorldPosition(new THREE.Vector3()),
     note: "Where the arytenoids rock and glide." }
 };
-for (const k of ["ct", "ta", "lca", "ia", "pca"]) { PARTS[k].meshes = fibers.filter((f) => f.key === k).map((f) => f.m); PARTS[k].now = (d) => `Activity now about ${Math.round(d.act[k] * 100)}%`; }
+for (const k of ["ct", "ta", "lca", "ia", "pca"]) { PARTS[k].meshes = sheets.filter((f) => f.key === k).map((f) => f.m); PARTS[k].now = (d) => `Activity now about ${Math.round(d.act[k] * 100)}%`; }
 for (const k in PARTS) for (const m of PARTS[k].meshes || []) m.userData.part = k;
 const PICKABLE = Object.values(PARTS).flatMap((p) => p.meshes || []);
 
@@ -689,7 +845,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 });
 
 /* ---------- views ---------- */
-const VIEWS = { front: [0, 6, 118], side: [118, 6, -1], back: [0, 6, -118], above: [0, 112, -2], three: [74, 22, 90] };
+const VIEWS = { front: [0, 8, 135], side: [135, 8, -1], back: [0, 8, -135], above: [0, 112, -2], three: [84, 30, 102] };
 let tween = null;
 function setView(v) {
   document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
@@ -773,8 +929,9 @@ function drawPad() {
   const X = (v) => m + v * w, Y = (v) => m + (1 - v) * h;
   // breathing band
   g.fillStyle = "rgba(143,160,173,0.18)"; g.fillRect(X(0), Y(0.25), w, Y(0) - Y(0.25));
-  g.fillStyle = "rgba(242,194,48,0.10)"; g.fillRect(X(0), Y(0.5), w, Y(0.25) - Y(0.5));
-  g.fillStyle = "rgba(192,57,43,0.14)"; g.fillRect(X(0), Y(1), w, Y(0.86) - Y(1));
+  g.fillStyle = "rgba(242,194,48,0.12)"; g.fillRect(X(0), Y(0.5), w, Y(0.25) - Y(0.5));
+  g.fillStyle = "rgba(242,194,48,0.05)"; g.fillRect(X(0), Y(0.8), w, Y(0.5) - Y(0.8));
+  g.fillStyle = "rgba(192,57,43,0.14)"; g.fillRect(X(0), Y(1), w, Y(0.92) - Y(1));
   g.strokeStyle = "#233042"; g.lineWidth = 1;
   g.strokeRect(X(0), Y(1), w, h);
   g.beginPath(); g.moveTo(X(0.5), Y(0)); g.lineTo(X(0.5), Y(1)); g.stroke();
@@ -783,8 +940,9 @@ function drawPad() {
   g.textAlign = "right"; g.fillText("Chest-like (M1)", X(1) - 6, Y(1) + 16); g.fillText("Breathy M1", X(1) - 6, Y(0.25) - 8);
   g.textAlign = "center"; g.fillStyle = "#8b97a8";
   g.fillText("Open for breathing (PCA), no voice", X(0.5), Y(0.12) + 4);
-  g.fillText("pressed", X(0.5), Y(0.93) + 4);
-  g.fillText("← less TA    more TA →", X(0.5), Y(0.42) + 4);
+  g.fillText("pressed", X(0.5), Y(0.96) + 4);
+  g.fillText("gap at the back closes (IA)", X(0.5), Y(0.66) + 4);
+  g.fillText("← less TA    more TA →", X(0.5), Y(0.37) + 4);
   // dot
   g.fillStyle = "#5aa9ef"; g.strokeStyle = "#fff"; g.lineWidth = 2;
   g.beginPath(); g.arc(X(state.ta), Y(state.add), 9, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -958,7 +1116,7 @@ $("pitch").addEventListener("input", (e) => { state.midi = +e.target.value; chan
 const stepPitch = (k) => { const [lo, hi] = RANGE[state.voice]; state.midi = clamp(state.midi + k, lo, hi); $("pitch").value = state.midi; changed(); };
 $("pup").addEventListener("click", () => stepPitch(1)); $("pdown").addEventListener("click", () => stepPitch(-1));
 document.querySelectorAll("[data-reg]").forEach((b) => b.addEventListener("click", () => { state.ta = b.dataset.reg === "m1" ? 0.78 : 0.2; changed(); }));
-const ADD_PRE = { breathe: 0.08, breathy: 0.38, balanced: 0.68, pressed: 0.94 };
+const ADD_PRE = { breathe: 0.08, breathy: 0.38, balanced: 0.86, pressed: 0.97 };
 document.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => { state.add = ADD_PRE[b.dataset.add]; changed(); }));
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input, select, textarea")) return;
@@ -990,9 +1148,10 @@ function changed() {
   const d = derive();
   restLen = computeRestLen();
   poseFor(d);
-  placeFibers(d);
   const c = thyPt(0, 0, 11.2), v = aryPt(1, ARY_PTS.vp);
   d.len = c.distanceTo(v); d.stretch = (d.len / restLen - 1) * 100;
+  d.thin = restLen / d.len;
+  placeMuscles(d);
   lastD = d;
   // readouts
   $("r-note").textContent = noteName(state.midi); $("r-hz").textContent = Math.round(hzOf(state.midi)) + " Hz";
@@ -1001,7 +1160,7 @@ function changed() {
   $("r-len").textContent = d.len.toFixed(1) + " mm"; $("r-stretch").textContent = (d.stretch >= 0 ? "+" : "") + d.stretch.toFixed(0) + "% from lowest note";
   $("r-reg").textContent = d.voiced < 0.05 ? "–" : d.reg; $("r-regs").textContent = d.voiced < 0.05 ? "not voicing" : d.reg === "M1" ? "chest-like, thick folds" : "falsetto-like, thin folds";
   $("r-glot").textContent = d.glot;
-  $("r-gap").textContent = `back gap ${Math.max(0, aryPt(1, ARY_PTS.vp).x - aryPt(-1, ARY_PTS.vp).x).toFixed(1)} mm`;
+  $("r-gap").textContent = `between arytenoids ${d.bodyGap.toFixed(1)} mm`;
   $("r-cq").textContent = d.voiced < 0.05 ? "–" : d.cq.toFixed(2);
   for (const k of BAR_KEYS) { $("bar-" + k).style.width = Math.round(d.act[k] * 100) + "%"; $("barv-" + k).textContent = Math.round(d.act[k] * 100) + "%"; }
   pressGroup("[data-reg]", "reg", Math.abs(state.ta - 0.78) < 0.01 ? "m1" : Math.abs(state.ta - 0.2) < 0.01 ? "m2" : "");
