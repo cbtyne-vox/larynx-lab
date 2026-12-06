@@ -20,12 +20,16 @@ The shapes are simplified from standard adult male anatomy for teaching, not mea
 
 References (full list with what each is used for is at the bottom of the page):
 
-- Herbst CT, Qiu Q, Schutte HK, Švec JG (2011). Membranous and cartilaginous vocal fold adduction in singing. JASA 129(4):2253-2262. https://doi.org/10.1121/1.3552874 (the adduction and register pad is adapted from its four phonation types)
+- Alipour-Haghighi F, Titze IR (1985). Viscoelastic modeling of canine vocalis muscle in relaxation. JASA 78(6):1939-1943. https://doi.org/10.1121/1.392701
+- Alipour-Haghighi F, Titze IR (1991). Elastic models of vocal fold tissues. JASA 90(3):1326-1331. https://doi.org/10.1121/1.401924
+- Herbst CT, Qiu Q, Schutte HK, Švec JG (2011). Membranous and cartilaginous vocal fold adduction in singing. JASA 129(4):2253-2262. https://doi.org/10.1121/1.3552874
+- Herbst CT, Švec JG (2014). Adjustment of glottal configurations in singing. Journal of Singing 70(3):301-308. (The adduction and register pad is drawn after its Fig. 4, turned upside down.)
 - Herbst CT, Ternström S, Švec JG (2009). Investigation of four distinct glottal configurations in classical singing: a pilot study. JASA 125(3):EL104-EL109. https://doi.org/10.1121/1.3057860
+- Min YB, Titze IR, Alipour-Haghighi F (1995). Stress-strain response of the human vocal ligament. Ann Otol Rhinol Laryngol 104(7):563-569. https://doi.org/10.1177/000348949510400711
 - Titze IR (2017). Human speech: a restricted use of the mammalian larynx. J Voice 31(2):135-141. https://doi.org/10.1016/j.jvoice.2016.06.003
-- Min YB, Titze IR, Alipour-Haghighi F (1995); Alipour-Haghighi F, Titze IR (1985, 1991): tissue curves as reproduced in Titze (2017), Fig. 5
-- Zhang Z (2016). Mechanics of human voice production and control. JASA 140(4):2614-2635. https://doi.org/10.1121/1.4964509
+- Titze IR, Luschei ES, Hirano M (1989). Role of the thyroarytenoid muscle in regulation of fundamental frequency. J Voice 3(3):213-224. https://doi.org/10.1016/S0892-1997(89)80003-7
 - Yoshinaga T, Zhang Z (2025). Thyroarytenoid muscle fiber orientation regulates the ability to modulate vocal fold vertical thickness. PLoS ONE 20(12):e0337735. https://doi.org/10.1371/journal.pone.0337735
+- Zhang Z (2016). Mechanics of human voice production and control. JASA 140(4):2614-2635. https://doi.org/10.1121/1.4964509
 
 The 3D shapes are original, modeled in code from standard laryngeal anatomy. Rendering by three.js (MIT License).
 
