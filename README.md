@@ -2,6 +2,10 @@
 
 A browser-based 3D model of the larynx for teaching laryngeal anatomy and movement in voice pedagogy, made by Chadley Ballantyne, Stetson University. Companion to the Vowel Synth Lab, the Phonation Lab, and the other MUSC 364 labs.
 
+![Demo of the Larynx Lab](demo.gif)
+
+*Demo: pitch rising in side view as the cricothyroid tilts the cartilages, then naming the thyroid, double-clicking it to see through, and naming the vocal folds. No sound in the GIF.*
+
 - 3D cartilages (thyroid, cricoid, arytenoids, epiglottis), the hyoid bone, the intrinsic muscles (CT, TA, LCA, IA, PCA), the vocal folds and vocal ligament, and the cricothyroid and cricoarytenoid joints
 - Tap any part, or pick it from the Parts list, to see its name, what it does, and what it is doing right now
 - Views: front, side, back, from above (front at the top, as in a laryngoscope view), and 3/4; drag to turn, scroll or pinch to zoom
