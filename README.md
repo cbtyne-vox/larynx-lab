@@ -6,6 +6,17 @@ A browser-based 3D model of the larynx for teaching laryngeal anatomy and moveme
 
 *Demo: pitch rising in side view as the cricothyroid tilts the cartilages, then naming the thyroid, double-clicking it to see through, and naming the vocal folds. No sound in the GIF.*
 
+## Demo videos
+
+Short clips recorded from the lab itself. All but the last have the lab's own sound.
+
+- [Pitch rising](demos/pitch.mp4): side view, C3 to C4 in M1; the cricothyroid tilts the cartilages and the folds stretch.
+- [M1 to M2](demos/m1-to-m2.mp4): D4 in M1, then M2, then back; the fold slice shows the folds thinning and the vibration changing.
+- [Adduction pad](demos/adduction-pad.mp4): from breathy up to pressed, then across to falsetto, with the fold slice.
+- [Stress curves](demos/stress-curves.mp4): C3 to D4 in M1, then M2; the marker slides along the layer stress curves (after Titze 2017).
+- [From above, with the pad](demos/from-above-with-pad.mp4): the glottis from open for breathing through breathy, balanced, and pressed, then across to M2.
+- [Tapping parts and labels](demos/tapping-parts-and-labels.mp4): the phone layout; tap parts for their cards, double-tap to see through, turn on all labels, and turn the model (no sound).
+
 - 3D cartilages (thyroid, cricoid, arytenoids, epiglottis), the hyoid bone, the intrinsic muscles (CT, TA, LCA, IA, PCA), the vocal folds and vocal ligament, and the cricothyroid and cricoarytenoid joints
 - Tap any part, or pick it from the Parts list, to see its name, what it does, and what it is doing right now
 - Views: front, side, back, from above (front at the top, as in a laryngoscope view), and 3/4; drag to turn, scroll or pinch to zoom

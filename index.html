@@ -423,8 +423,8 @@ body:not(.mobile) .sitefoot { padding-bottom: 100px; }
         <div class="row padrow-reg">
           <span class="note">Register</span>
           <div class="seg" role="group" aria-label="Register">
-            <button type="button" data-reg="m2">M2</button>
             <button type="button" data-reg="m1">M1</button>
+            <button type="button" data-reg="m2">M2</button>
           </div>
         </div>
         <div class="row padrow-close">
@@ -442,7 +442,7 @@ body:not(.mobile) .sitefoot { padding-bottom: 100px; }
       <section class="panel" id="p-parts" aria-label="Parts">
         <h2>Parts</h2>
         <div class="parts" id="parts"></div>
-        <p class="keys"><kbd>Space</kbd> play or stop, <kbd>↑</kbd> <kbd>↓</kbd> pitch, <kbd>1</kbd> M2, <kbd>2</kbd> M1</p>
+        <p class="keys"><kbd>Space</kbd> play or stop, <kbd>↑</kbd> <kbd>↓</kbd> pitch, <kbd>1</kbd> M1, <kbd>2</kbd> M2</p>
       </section>
     </div>
   </div>
@@ -485,8 +485,8 @@ body:not(.mobile) .sitefoot { padding-bottom: 100px; }
   <input type="range" class="dk-only" id="mpitch" min="43" max="67" step="1" value="55" aria-label="Pitch">
   <button type="button" id="mup" aria-label="Pitch up">+</button>
   <div class="seg" role="group" aria-label="Register">
-    <button type="button" data-reg="m2">M2</button>
     <button type="button" data-reg="m1">M1</button>
+    <button type="button" data-reg="m2">M2</button>
   </div>
   <div class="seg dk-only" role="group" aria-label="Closure">
     <button type="button" data-add="breathe">Breathe</button>
@@ -1414,7 +1414,7 @@ class Voice {
     this.A = new Float64Array(5); this.B = new Float64Array(5); this.C = new Float64Array(5);
     this.Ao = new Float64Array(5); this.Bo = new Float64Array(5); this.Co = new Float64Array(5);
     this.y1 = new Float64Array(5); this.y2 = new Float64Array(5);
-    this.te = 0.6; this.sigma = 0.3; this.pulse = 0.6; this.noise = 0; this.openDamp = 0.5; this.openDampT = 0.5;
+    this.te = 0.6; this.teT = 0.6; this.sigma = 0.3; this.sigmaT = 0.3; this.kSigma = 0.3; this.pulse = 0.6; this.noise = 0; this.openDamp = 0.5; this.openDampT = 0.5;
     this.amp = 0; this.ampT = 0; this.gain = 1; this.pulseS = 0.6; this.noiseS = 0;
     this.ring = new Float64Array(8192); this.ri = 0; this.kern = null; this.makeKernel();
     this.dc = 0; this.seed = 22222; this.count = 0;
@@ -1432,8 +1432,8 @@ class Voice {
   set(p) {
     if (p.f0 !== undefined) this.f0T = p.f0;
     if (p.F) this.FT = p.F.slice();
-    if (p.te !== undefined) this.te = p.te;
-    if (p.sigma !== undefined && Math.abs(p.sigma - this.sigma) > 0.005) { this.sigma = p.sigma; this.makeKernel(); }
+    if (p.te !== undefined) this.teT = p.te;   // moves only at the start of a cycle, so no pulse is skipped or doubled
+    if (p.sigma !== undefined) this.sigmaT = p.sigma;           // glides over a few cycles (see render)
     if (p.pulse !== undefined) this.pulse = p.pulse;
     if (p.noise !== undefined) this.noise = p.noise;
     if (p.openDamp !== undefined) this.openDampT = p.openDamp;
@@ -1457,7 +1457,7 @@ class Voice {
     for (let s = 0; s < n; s++) {
       if ((this.count++ & 15) === 0) {
         for (let i = 0; i < 5; i++) this.F[i] += (this.FT[i] - this.F[i]) * k16;
-        this.openDamp += (this.openDampT - this.openDamp) * k16 * 4;
+        this.openDamp += (this.openDampT - this.openDamp) * k16;
         this.coefs();
       }
       this.pulseS += (this.pulse - this.pulseS) * kA; this.noiseS += (this.noise - this.noiseS) * kA;
@@ -1465,6 +1465,13 @@ class Voice {
       const f = Math.exp(this.lf0), before = this.phase;
       this.phase += f / sr; if (this.phase >= 1) this.phase -= 1;
       const crossed = (before < this.te && this.phase >= this.te) || (this.phase < before && before < this.te);
+      if (this.phase < before) {
+        // new cycle: glide the closed quotient and pulse width toward their targets (about 30 ms),
+        // so moving the pad changes the timbre smoothly instead of in audible steps
+        this.te += (this.teT - this.te) * 0.35; if (Math.abs(this.teT - this.te) < 0.002) this.te = this.teT;
+        this.sigma += (this.sigmaT - this.sigma) * 0.35; if (Math.abs(this.sigmaT - this.sigma) < 0.002) this.sigma = this.sigmaT;
+        if (Math.abs(this.sigma - this.kSigma) > 0.003) { this.kSigma = this.sigma; this.makeKernel(); }
+      }
       if (crossed && this.pulseS > 0.002) {
         const k = this.kern, L = k.length, a = this.pulseS;
         for (let j = 0; j < L; j++) R[(this.ri + j) % RN] += a * k[j];
@@ -1560,8 +1567,8 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "Space") { e.preventDefault(); setPlaying(!state.playing); }
   else if (e.key === "ArrowUp") { e.preventDefault(); stepPitch(1); }
   else if (e.key === "ArrowDown") { e.preventDefault(); stepPitch(-1); }
-  else if (e.key === "1") { state.ta = 0.2; changed(); }
-  else if (e.key === "2") { state.ta = 0.78; changed(); }
+  else if (e.key === "1") { state.ta = 0.78; changed(); }   // 1 = M1
+  else if (e.key === "2") { state.ta = 0.2; changed(); }    // 2 = M2
 });
 
 /* ============================================================
