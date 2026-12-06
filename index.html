@@ -107,6 +107,47 @@ button[aria-pressed="true"] { background: var(--accent); border-color: var(--acc
 .keys kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); color: var(--ink); }
 html, button, input, select, label { touch-action: manipulation; }
 #status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+/* ---------- levels and progressive reveal ---------- */
+.levelbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.levels button { font-size: 14px; padding: 7px 14px; }
+.levels button b { display: inline-block; width: 18px; height: 18px; line-height: 18px; border-radius: 50%; font-size: 11px; margin-right: 4px; background: var(--line); color: var(--ink); text-align: center; }
+.levels button[aria-pressed="true"] b { background: rgba(255,255,255,0.3); color: #fff; }
+.linkbtn { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 4px 2px; font-size: 13.5px; }
+header .layoutbar { flex-basis: 100%; border-top: 1px solid var(--line); padding-top: 10px; }
+header .layoutbar[hidden] { display: none; }
+details.about { font-size: 12.5px; color: var(--muted); }
+details.about summary { cursor: pointer; color: var(--accent); font-size: 12.5px; width: max-content; }
+details.about p { margin: 6px 0 0; }
+.info.empty { display: none; }
+/* one home for each control: the floating bar holds Play, pitch, register and closure on desktop */
+body:not(.mobile) #p-pitch, body:not(.mobile) .padrow-reg, body:not(.mobile) .padrow-close, #play { display: none !important; }
+body.mobile .padrow-reg { display: none; }
+body.level-explore .mbar .seg { display: none !important; }
+body.level-move .readout .tile:not(.basic) { display: none; }
+body.level-move .readout { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.mobile.level-move #p-pad .padwrap, body.mobile.level-move #p-pad details.about { display: none; }
+body.mobile.level-move #p-pad h2 { display: none; }
+/* display menu over the 3D view */
+.dispbtn { position: absolute; right: 8px; top: 8px; z-index: 3; background: rgba(24,30,39,0.85); color: #e6eaf0; border-color: #2a3340; font-size: 13px; padding: 4px 10px; }
+.dispbtn[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); }
+.dispmenu { position: absolute; right: 8px; top: 44px; z-index: 4; width: 250px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+.dispmenu .layers { flex-direction: column; align-items: flex-start; gap: 9px; }
+.dispmenu .layers input[type="range"] { width: 110px; }
+body.mobile .dispbtn, body.mobile .dispmenu { display: none !important; }
+/* nudge toward the next level */
+.nudge { position: absolute; left: 50%; top: 48px; transform: translateX(-50%); z-index: 5; display: flex; width: max-content; align-items: center; gap: 10px; max-width: calc(100% - 20px);
+  background: var(--accent); color: #fff; border-radius: 10px; padding: 8px 10px 8px 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.3); font-size: 14px; }
+.nudge[hidden] { display: none; }
+.nudge button { background: #fff; color: var(--accent); border: 0; font-weight: 600; padding: 5px 10px; white-space: nowrap; }
+body.mobile #customize { display: none; }
+body.mobile header { flex-wrap: nowrap; }
+body.mobile .levels button { font-size: 13px; padding: 6px 9px; }
+body.mobile .levels button b { display: none; }
+.nudge .nx { background: transparent; color: #fff; font-size: 18px; padding: 0 4px; }
+/* the hint stays visible on phones until something is selected */
+body.mobile #view3d .hint3d { display: block; left: 8px; right: auto; bottom: 8px; font-size: 11.5px; background: rgba(15,20,28,0.7); padding: 3px 8px; border-radius: 6px; }
+#view3d.has-info .hint3d { display: none !important; }
+
 .refs ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.5; }
 .refs a { color: var(--accent); overflow-wrap: anywhere; }
 .refs .use { color: var(--muted); font-size: 12.5px; }
@@ -216,7 +257,15 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
   <header>
     <div><h1>Larynx Lab</h1>
     <p class="sub">Cartilages, muscles, and how they move for pitch, register, and adduction. Chadley Ballantyne, Stetson University</p></div>
-  <div class="layoutbar" id="layoutbar" aria-label="Layout">
+  <div class="levelbar">
+    <div class="seg levels" role="group" aria-label="Level">
+      <button type="button" data-level="explore"><b>1</b> Explore</button>
+      <button type="button" data-level="move"><b>2</b> Move</button>
+      <button type="button" data-level="explain"><b>3</b> Explain</button>
+    </div>
+    <button type="button" class="linkbtn" id="customize" aria-expanded="false">Customize</button>
+  </div>
+  <div class="layoutbar" id="layoutbar" aria-label="Layout" hidden>
     <div class="lgroup">
       <span class="llab">Layouts</span>
       <div class="seg" role="group" aria-label="Layouts">
@@ -236,7 +285,6 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
         <button type="button" data-show="p-tension" aria-pressed="true">Tension</button>
         <button type="button" data-show="p-bars" aria-pressed="true">Muscles</button>
         <button type="button" data-show="p-pad" aria-pressed="true">Pad</button>
-        <button type="button" data-show="p-pitch" aria-pressed="true">Pitch</button>
         <button type="button" data-show="p-sound" aria-pressed="true">Sound</button>
         <button type="button" data-show="p-parts" aria-pressed="true">Parts</button>
       </div>
@@ -264,7 +312,10 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
             <button type="button" data-view="above" aria-pressed="false">From above</button>
             <button type="button" data-view="three" aria-pressed="true">3/4</button>
           </div>
-          <div class="hint3d">Drag to turn, scroll or pinch to zoom, tap a part to name it, double-tap to see through it</div>
+          <button type="button" class="dispbtn" id="dispbtn" aria-expanded="false" aria-controls="dispmenu">Display</button>
+          <div class="dispmenu" id="dispmenu" hidden></div>
+          <div class="nudge" id="nudge" hidden><span id="nudge-text"></span><button type="button" id="nudge-go">Try it</button><button type="button" class="nx" id="nudge-x" aria-label="Dismiss">×</button></div>
+          <div class="hint3d">Tap a part to name it. Double-tap to see through it. Drag to turn.</div>
         </div>
         <div class="layers" id="layers">
           <label class="check"><input type="checkbox" id="lyr-hyoid" checked> Hyoid</label>
@@ -284,11 +335,11 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
 
       <section class="panel" id="p-readout" aria-label="Readout">
         <div class="readout">
-          <div class="tile"><span class="k">Pitch</span><span class="v" id="r-note">G3</span><span class="s" id="r-hz">196 Hz</span></div>
+          <div class="tile basic"><span class="k">Pitch</span><span class="v" id="r-note">G3</span><span class="s" id="r-hz">196 Hz</span></div>
           <div class="tile"><span class="k">CT tilt</span><span class="v" id="r-tilt">0°</span><span class="s">thyroid on cricoid</span></div>
           <div class="tile"><span class="k">Fold length</span><span class="v" id="r-len">16 mm</span><span class="s" id="r-stretch">+0%</span></div>
-          <div class="tile"><span class="k">Register</span><span class="v" id="r-reg">M1</span><span class="s" id="r-regs">chest-like</span></div>
-          <div class="tile"><span class="k">Glottis</span><span class="v" id="r-glot">Closed</span><span class="s" id="r-gap">gap 0 mm</span></div>
+          <div class="tile basic"><span class="k">Register</span><span class="v" id="r-reg">M1</span><span class="s" id="r-regs">chest-like</span></div>
+          <div class="tile basic"><span class="k">Glottis</span><span class="v" id="r-glot">Closed</span><span class="s" id="r-gap">gap 0 mm</span></div>
           <div class="tile"><span class="k">Contact</span><span class="v" id="r-cq">0.40</span><span class="s">of each cycle</span></div>
         </div>
       </section>
@@ -307,7 +358,7 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
         <section class="panel" id="p-bars" aria-label="Muscle activity">
           <h2>Muscle activity</h2>
           <div class="bars" id="bars"></div>
-          <p class="note">Rough activity levels that drive the model, not measurements. Tap a name to find it on the model.</p>
+          <details class="about"><summary>About this</summary><p class="note">Rough activity levels that drive the model, not measurements. Tap a name to find it on the model.</p></details>
         </section>
       </div>
     </div>
@@ -332,7 +383,7 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
           <div class="lab"><label for="vol">Volume</label><output id="vol-out">60%</output></div>
           <input type="range" id="vol" min="0" max="100" value="60">
         </div>
-        <p class="note">Sound: the closure pulse from the Vowel Synth Lab, ringing through five resonances. Firmer closure and more TA make a sharper, stronger pulse; a gap at the back adds breath noise.</p>
+        <details class="about"><summary>About this</summary><p class="note">Sound: the closure pulse from the Vowel Synth Lab, ringing through five resonances. Firmer closure and more TA make a sharper, stronger pulse; a gap at the back adds breath noise.</p></details>
         <div id="status"></div>
       </section>
 
@@ -344,20 +395,20 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
           <button type="button" id="pup" aria-label="Pitch up">+</button>
         </div>
         <div class="row"><span class="bignote" id="pnote">G3</span><span class="note" id="prange"></span></div>
-        <p class="note">Higher pitch: the CT tilts the thyroid and cricoid toward each other at the front, so the folds get longer, thinner, and stiffer.</p>
+        <details class="about"><summary>About this</summary><p class="note">Higher pitch: the CT tilts the thyroid and cricoid toward each other at the front, so the folds get longer, thinner, and stiffer.</p></details>
       </section>
 
       <section class="panel" id="p-pad" aria-label="Adduction and register">
         <h2>Adduction and register (after Herbst et al. 2011)</h2>
         <div class="padwrap"><canvas class="c2d" id="pad"></canvas></div>
-        <div class="row">
+        <div class="row padrow-reg">
           <span class="note">Register</span>
           <div class="seg" role="group" aria-label="Register">
             <button type="button" data-reg="m2">M2</button>
             <button type="button" data-reg="m1">M1</button>
           </div>
         </div>
-        <div class="row">
+        <div class="row padrow-close">
           <span class="note">Closure</span>
           <div class="seg" role="group" aria-label="Closure">
             <button type="button" data-add="breathe">Breathe</button>
@@ -366,7 +417,7 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
             <button type="button" data-add="pressed">Pressed</button>
           </div>
         </div>
-        <p class="note">Adapted from the four phonation types (FaB, FaD, CaB, CaD) and two adduction controls described by Herbst, Qiu, Schutte, and Švec (2011), building on Herbst, Ternström, and Švec (2009); see References. Drawn here with the abducted side at the bottom so breathing sits below it. Left to right: membranous medialization by TA (falsetto-like to chest-like). Bottom to top: cartilaginous adduction, PCA opening the arytenoids and LCA and IA closing them. Drag the dot.</p>
+        <details class="about"><summary>About this</summary><p class="note">Adapted from the four phonation types (FaB, FaD, CaB, CaD) and two adduction controls described by Herbst, Qiu, Schutte, and Švec (2011), building on Herbst, Ternström, and Švec (2009); see References. Drawn here with the abducted side at the bottom so breathing sits below it. Left to right: membranous medialization by TA (falsetto-like to chest-like). Bottom to top: cartilaginous adduction, PCA opening the arytenoids and LCA and IA closing them. Drag the dot.</p></details>
       </section>
 
       <section class="panel" id="p-parts" aria-label="Parts">
@@ -1060,6 +1111,7 @@ function setEmissive(k, on) {
 }
 let lastD = null;
 function select(k) {
+  if (k && level === "explore") { seen.parts.add(k); if (seen.parts.size >= 3) showNudge("move", "Ready to see it move? Try level 2, Move.", "move"); }
   if (state.selected) setEmissive(state.selected, false);
   state.selected = k;
   if (k) setEmissive(k, true);
@@ -1072,6 +1124,7 @@ function select(k) {
 function updateInfo() {
   const k = state.selected, el = $("info");
   el.classList.toggle("empty", !k);
+  host.classList.toggle("has-info", !!k && el.parentElement === host);
   if (!k) { el.innerHTML = `<div class="grp">Tap a part</div><h3>Nothing selected</h3><p class="note">Tap any part of the model, or pick one from the Parts list, to see its name and what it does.</p>`; return; }
   const p = PARTS[k];
   el.innerHTML = `<button type="button" class="close" aria-label="Close">×</button><div class="grp">${p.grp}</div><h3>${p.name}</h3><p>${p.note}</p>${p.now && lastD ? `<p class="now">${p.now(lastD)}</p>` : ""}`;
@@ -1520,7 +1573,9 @@ function poseFor(d) {
   setTilt(d.tilt);
   placeArytenoids(d);
 }
+let ready = false;
 function changed() {
+  if (ready && level === "move" && ++seen.moves >= 8) showNudge("explain", "Want to see why it changes? Try level 3, Explain.", "explain");
   const d = derive();
   poseFor(d);
   const c = thyPt(0, 0, 11.2), v = aryPt(1, ARY_PTS.vp);
@@ -1608,7 +1663,7 @@ function frame(now) {
    Phone layout: move the panels into tabs under the pinned model
    ============================================================ */
 const MQ = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 1100px)");
-const PANES = { controls: ["p-pitch", "p-pad"], slice: ["p-readout", "p-slice", "p-tension"], muscles: ["p-bars"], parts: ["p-parts"], sound: ["p-sound"], display: ["layers"] };
+const PANES = { controls: ["p-readout", "p-pitch", "p-pad"], slice: ["p-slice", "p-tension"], muscles: ["p-bars"], parts: ["p-parts"], sound: ["p-sound"], display: ["layers"] };
 const homes = {};
 let curTab = "controls";
 function showTab(t) {
@@ -1646,7 +1701,14 @@ MQ.addEventListener("change", (e) => setMobile(e.matches));
 /* ============================================================
    Desktop layouts: choose which panels show, and the model size
    ============================================================ */
-const SHOW_IDS = ["p-view", "p-readout", "p-slice", "p-tension", "p-bars", "p-pad", "p-pitch", "p-sound", "p-parts"];
+const SHOW_IDS = ["p-view", "p-readout", "p-slice", "p-tension", "p-bars", "p-pad", "p-sound", "p-parts"];
+// three levels, revealed as you go: anatomy first, then movement, then the reasons behind it
+const LEVELS = {
+  explore: { show: ["p-view", "p-parts"], size: "l", tabs: ["parts", "sound", "display"] },
+  move: { show: ["p-view", "p-readout", "p-sound", "p-parts"], size: "l", tabs: ["controls", "parts", "sound", "display"] },
+  explain: { show: ["p-view", "p-readout", "p-slice", "p-tension", "p-bars", "p-pad", "p-sound", "p-parts"], size: "l", tabs: ["controls", "slice", "muscles", "parts", "sound", "display"] },
+};
+let level = "explore";
 const PRESETS = {
   all: { show: SHOW_IDS, size: "l" },
   pitch: { show: ["p-view", "p-readout", "p-tension", "p-slice"], size: "l" },
@@ -1655,8 +1717,30 @@ const PRESETS = {
   anatomy: { show: ["p-view", "p-parts", "p-bars"], size: "l" },
 };
 const SIZES = { s: 340, m: 430, l: 520 };
-const layout = { show: new Set(SHOW_IDS), size: "l" };
-try { const saved = JSON.parse(localStorage.getItem("larynx-layout") || "null"); if (saved) { layout.show = new Set(saved.show.filter((id) => SHOW_IDS.includes(id))); layout.size = saved.size in SIZES ? saved.size : "l"; } } catch (e) {}
+const layout = { show: new Set(LEVELS.explore.show), size: "l" };
+try {
+  const saved = JSON.parse(localStorage.getItem("larynx-layout") || "null");
+  if (saved && saved.level) {
+    level = saved.level in LEVELS || saved.level === "custom" ? saved.level : "explore";
+    layout.show = new Set((saved.show || []).filter((id) => SHOW_IDS.includes(id))); layout.size = saved.size in SIZES ? saved.size : "l";
+    if (level in LEVELS) layout.show = new Set(LEVELS[level].show);
+  }
+} catch (e) {}
+const seen = { parts: new Set(), moves: 0, nudged: {} };
+try { Object.assign(seen.nudged, JSON.parse(localStorage.getItem("larynx-nudged") || "{}")); } catch (e) {}
+function setLevel(l) {
+  level = l;
+  if (l in LEVELS) { layout.show = new Set(LEVELS[l].show); layout.size = LEVELS[l].size; }
+  hideNudge();
+  applyLayout();
+}
+function visibleTabs() { return level in LEVELS ? LEVELS[level].tabs : ["controls", "slice", "muscles", "parts", "sound", "display"]; }
+function showNudge(key, text, target) {
+  if (seen.nudged[key] || level === target) return;
+  seen.nudged[key] = true; try { localStorage.setItem("larynx-nudged", JSON.stringify(seen.nudged)); } catch (e) {}
+  $("nudge-text").textContent = text; $("nudge").hidden = false; $("nudge").dataset.target = target;
+}
+function hideNudge() { $("nudge").hidden = true; }
 function placeInfo() {
   // the part card floats over the model on phones and in focus layouts; otherwise it sits under the model
   const inView = document.body.classList.contains("mobile") || document.body.classList.contains("focus");
@@ -1665,6 +1749,12 @@ function placeInfo() {
 }
 function applyLayout() {
   for (const id of SHOW_IDS) $(id).classList.toggle("off", !layout.show.has(id));
+  for (const l of ["explore", "move", "explain", "custom"]) document.body.classList.toggle("level-" + l, level === l);
+  document.querySelectorAll("[data-level]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.level === level)));
+  // phone tabs follow the level
+  const tabs = visibleTabs();
+  document.querySelectorAll("[data-tab]").forEach((b) => { b.hidden = !tabs.includes(b.dataset.tab); });
+  if (document.body.classList.contains("mobile") && !tabs.includes(curTab)) showTab(tabs[0]);
   document.querySelectorAll("[data-show]").forEach((b) => b.setAttribute("aria-pressed", String(layout.show.has(b.dataset.show))));
   document.querySelectorAll("[data-msize]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.msize === layout.size)));
   const preset = Object.keys(PRESETS).find((k) => PRESETS[k].size === layout.size && PRESETS[k].show.length === layout.show.size && PRESETS[k].show.every((id) => layout.show.has(id))) || "";
@@ -1677,20 +1767,28 @@ function applyLayout() {
   document.body.classList.toggle("focus", focus);
   document.querySelector(".main").classList.toggle("onecol", !focus && !(leftOn && rightOn));
   placeInfo();
-  try { localStorage.setItem("larynx-layout", JSON.stringify({ show: [...layout.show], size: layout.size })); } catch (e) {}
+  try { localStorage.setItem("larynx-layout", JSON.stringify({ level, show: [...layout.show], size: layout.size })); } catch (e) {}
   requestAnimationFrame(() => { resize(); if (lastD) { drawPad(); drawTension(lastD); } });
 }
 document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => {
-  const id = b.dataset.show; if (layout.show.has(id)) layout.show.delete(id); else layout.show.add(id); applyLayout();
+  const id = b.dataset.show; if (layout.show.has(id)) layout.show.delete(id); else layout.show.add(id); level = "custom"; applyLayout();
 }));
 document.querySelectorAll("[data-msize]").forEach((b) => b.addEventListener("click", () => { layout.size = b.dataset.msize; applyLayout(); }));
-document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => { const p = PRESETS[b.dataset.preset]; layout.show = new Set(p.show); layout.size = p.size; applyLayout(); }));
+document.querySelectorAll("[data-level]").forEach((b) => b.addEventListener("click", () => setLevel(b.dataset.level)));
+$("customize").addEventListener("click", () => { const open = $("layoutbar").hidden; $("layoutbar").hidden = !open; $("customize").setAttribute("aria-expanded", String(open)); });
+$("dispbtn").addEventListener("click", () => { const open = $("dispmenu").hidden; $("dispmenu").hidden = !open; $("dispbtn").setAttribute("aria-expanded", String(open)); });
+$("nudge-go").addEventListener("click", () => setLevel($("nudge").dataset.target));
+$("nudge-x").addEventListener("click", hideNudge);
+// the display switches live in a menu on the 3D view (on phones they go to the View tab)
+$("dispmenu").appendChild($("layers"));
+document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => { const p = PRESETS[b.dataset.preset]; layout.show = new Set(p.show.filter((id) => SHOW_IDS.includes(id))); layout.size = p.size; level = "custom"; applyLayout(); }));
 
 setRangeForVoice();
 resize();
 changed();
 setMobile(MQ.matches);
 applyLayout();
+ready = true;
 requestAnimationFrame(frame);
 window.__larynx = { state, derive, changed, select, setView, PARTS, aryPt, thyPt, ARY_PTS, soundParams, VOICE_SRC };
 </script>
