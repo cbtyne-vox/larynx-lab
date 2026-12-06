@@ -1,4 +1,10 @@
 <!DOCTYPE html>
+<!--
+  Larynx Lab
+  Copyright (C) 2026 Chadley Ballantyne (ChadleyBallantyne.com)
+  Licensed under the GNU General Public License v3, with an additional term
+  under section 7(b) requiring the visible author credit. See LICENSE and NOTICE.md.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -244,6 +250,17 @@ body.mobile .mbar #mplay { background: var(--accent); border-color: var(--accent
 body.mobile .mbar #mplay.on { background: #c0392b; border-color: #c0392b; }
 body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-mono); font-size: 17px; }
 
+
+/* author credit and terms */
+.wm { position: absolute; left: 10px; bottom: 8px; z-index: 2; font-size: 12px; color: rgba(230,234,240,0.55); pointer-events: none; letter-spacing: 0.02em; }
+body.mobile .wm { left: auto; right: 8px; top: 50px; bottom: auto; font-size: 11px; }
+body.mobile .byline { display: none; }
+body.mobile .sitefoot { padding-bottom: 90px; }
+body:not(.mobile) .sitefoot { padding-bottom: 100px; }
+.byline { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.byline a, .sitefoot a { color: inherit; }
+.sitefoot { max-width: 1320px; margin: 8px auto 0; padding: 14px 16px 28px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.sitefoot p { margin: 0 0 4px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -256,7 +273,8 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
 <div class="wrap">
   <header>
     <div><h1>Larynx Lab</h1>
-    <p class="sub">Cartilages, muscles, and how they move for pitch, register, and adduction. Chadley Ballantyne, Stetson University</p></div>
+    <p class="sub">Cartilages, muscles, and how they move for pitch, register, and adduction.</p>
+    <p class="byline">by Chadley Ballantyne · <a href="https://chadleyballantyne.com">ChadleyBallantyne.com</a></p></div>
   <div class="levelbar">
     <div class="seg levels" role="group" aria-label="Level">
       <button type="button" data-level="explore"><b>1</b> Explore</button>
@@ -315,6 +333,7 @@ body.mobile .mbar .mnote { flex: 1; text-align: center; font-family: var(--font-
           <button type="button" class="dispbtn" id="dispbtn" aria-expanded="false" aria-controls="dispmenu">Display</button>
           <div class="dispmenu" id="dispmenu" hidden></div>
           <div class="nudge" id="nudge" hidden><span id="nudge-text"></span><button type="button" id="nudge-go">Try it</button><button type="button" class="nx" id="nudge-x" aria-label="Dismiss">×</button></div>
+          <div class="wm" aria-hidden="true">ChadleyBallantyne.com</div>
           <div class="hint3d">Tap a part to name it. Double-tap to see through it. Drag to turn.</div>
         </div>
         <div class="layers" id="layers">
@@ -1792,5 +1811,11 @@ ready = true;
 requestAnimationFrame(frame);
 window.__larynx = { state, derive, changed, select, setView, PARTS, aryPt, thyPt, ARY_PTS, soundParams, VOICE_SRC };
 </script>
+
+<footer class="sitefoot">
+  <p>© 2026 Chadley Ballantyne · <a href="https://chadleyballantyne.com">ChadleyBallantyne.com</a></p>
+  <p>Free and open source under the <a href="https://github.com/cbtyne-vox/larynx-lab/blob/main/LICENSE">GNU GPL v3</a>. You may share and adapt it, but any version you share must keep this credit and stay under the same license (<a href="https://github.com/cbtyne-vox/larynx-lab/blob/main/NOTICE.md">notice</a>). Built with Claude.</p>
+  <p>To cite: Ballantyne, C. (2026). <i>Larynx Lab</i> [Web application]. https://cbtyne-vox.github.io/larynx-lab/</p>
+</footer>
 </body>
 </html>

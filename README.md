@@ -5,11 +5,26 @@ A browser-based 3D model of the larynx for teaching laryngeal anatomy and moveme
 - 3D cartilages (thyroid, cricoid, arytenoids, epiglottis), the hyoid bone, the intrinsic muscles (CT, TA, LCA, IA, PCA), the vocal folds and vocal ligament, and the cricothyroid and cricoarytenoid joints
 - Tap any part, or pick it from the Parts list, to see its name, what it does, and what it is doing right now
 - Views: front, side, back, from above (front at the top, as in a laryngoscope view), and 3/4; drag to turn, scroll or pinch to zoom
-- Pitch: the CT tilts the thyroid on the cricoid, and the folds lengthen and thin
+- Pitch: the model finds how far the folds must stretch for the note, using the string equation and the layer stress curves from Titze (2017, Fig. 5), then tilts the thyroid on the cricoid to get that length. In M1 the TA carries the tension at low notes and the folds stay short; in M2 the ligament and cover must be stretched for the same note. Higher up, the ligament takes over in both
+- Tension graph: stress against stretch for the cover, ligament, and TA, with the folds' current stretch marked
+- Fold shape and vibration after Zhang (2016) and Yoshinaga and Zhang (2025): TA bulges the lower edge in and thickens the vibrating surface (about 2.5 to 5.1 mm); a thicker surface gives a larger vertical phase difference and a longer closed phase; thin folds don't close fully
 - Adduction and register on the Herbst and Švec pad: TA (membranous medialization) left to right, cartilaginous adduction (PCA opening, LCA and IA closing) bottom to top
 - Fold slice (coronal) showing vibrating thickness and the vertical phase difference, slowed down
 - Sound: the Vowel Synth Lab's closure pulse through five resonances. Firmer closure and more TA make a narrower, stronger pulse; a gap at the back adds breath noise
 
-The shapes are simplified from standard adult male anatomy for teaching, not measurement. The links between the controls and the muscles, fold shape, and sound are simple rules, not a physical simulation (the Phonation Lab is the physics model).
+The shapes are simplified from standard adult male anatomy for teaching, not measurement. The links between the controls, the muscles, fold shape, and sound are rules drawn from the sources below, not a physical simulation of vibration (the Phonation Lab is the physics model).
 
-Open `index.html` in Chrome, or visit the live page through GitHub Pages. It loads Three.js from jsDelivr, so it needs an internet connection.
+References (full list with what each is used for is at the bottom of the page):
+
+- Herbst CT, Qiu Q, Schutte HK, Švec JG (2011). Membranous and cartilaginous vocal fold adduction in singing. JASA 129(4):2253-2262. https://doi.org/10.1121/1.3552874 (the adduction and register pad is adapted from its four phonation types)
+- Herbst CT, Ternström S, Švec JG (2009). Investigation of four distinct glottal configurations in classical singing: a pilot study. JASA 125(3):EL104-EL109. https://doi.org/10.1121/1.3057860
+- Titze IR (2017). Human speech: a restricted use of the mammalian larynx. J Voice 31(2):135-141. https://doi.org/10.1016/j.jvoice.2016.06.003
+- Min YB, Titze IR, Alipour-Haghighi F (1995); Alipour-Haghighi F, Titze IR (1985, 1991): tissue curves as reproduced in Titze (2017), Fig. 5
+- Zhang Z (2016). Mechanics of human voice production and control. JASA 140(4):2614-2635. https://doi.org/10.1121/1.4964509
+- Yoshinaga T, Zhang Z (2025). Thyroarytenoid muscle fiber orientation regulates the ability to modulate vocal fold vertical thickness. PLoS ONE 20(12):e0337735. https://doi.org/10.1371/journal.pone.0337735
+
+The 3D shapes are original, modeled in code from standard laryngeal anatomy. Rendering by three.js (MIT License).
+
+## License
+
+© 2026 Chadley Ballantyne. Free and open source under the [GNU General Public License v3](LICENSE). You may use, share, and adapt this lab. Any version you share must keep the visible credit (© 2026 Chadley Ballantyne · ChadleyBallantyne.com, with a link to the original) and stay under the same license. See [NOTICE.md](NOTICE.md) for the full terms. Built with Claude.
