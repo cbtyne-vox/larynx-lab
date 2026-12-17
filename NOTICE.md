@@ -33,7 +33,7 @@ Ballantyne, C. (2026). *Larynx Lab* [Web application]. https://cbtyne-vox.github
 
 Third-party software
 
-This lab uses three.js (https://threejs.org), loaded from jsDelivr, under the MIT License:
+This lab includes three.js r160 (https://threejs.org), built into index.html, under the MIT License:
 
 The MIT License
 
